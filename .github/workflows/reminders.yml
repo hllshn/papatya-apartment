@@ -1,0 +1,44 @@
+# Otomatik borç hatırlatma — her sabah 10:00 (Türkiye) çalışır.
+# Gerekli secret: FIREBASE_SERVICE_ACCOUNT  (Firebase Console → Proje ayarları →
+#   Hizmet hesapları → "Yeni özel anahtar oluştur" ile inen JSON'un tamamı)
+name: Borç hatırlatma
+
+on:
+  schedule:
+    - cron: '0 7 * * *'   # 07:00 UTC = 10:00 TRT
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Çalışma modu'
+        type: choice
+        options: [normal, dry-run]
+        default: normal
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Hatırlatmaları gönder
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = "dry-run" ]; then
+            dart run tool/send_reminders.dart --dry-run
+          else
+            dart run tool/send_reminders.dart
+          fi

@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// Papatya Apartmanı — Firestore güvenlik kuralları
+//
+// İlkeler:
+//  1. Sakin YALNIZCA kendi dairesinin borç / ödeme / bildirim kayıtlarını okuyabilir.
+//  2. Ödeme, borç, gider, gelir ekleme/çıkarma YALNIZCA yöneticiye açıktır.
+//  3. Giderler, duyurular ve gider dekontları tüm ONAYLI kullanıcılara açıktır.
+//  4. Yeni kullanıcı kendini sadece "onay bekliyor / sakin / dairesiz" olarak oluşturabilir;
+//     rolünü, durumunu veya dairesini kendisi değiştiremez.
+//  5. Kişi listesi (telefonlar) yalnızca yöneticiye açıktır.
+
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(userDoc()); }
+    function me() { return get(userDoc()).data; }
+    function approved() { return hasProfile() && me().status == 'approved'; }
+    function isManager() { return approved() && me().role == 'manager'; }
+    function ownsUnit(unitId) {
+      return approved() && me().get('unitId', null) != null && me().unitId == unitId;
+    }
+    function positiveInt(v) { return v is int && v > 0 && v < 100000000000; }
+
+    // -------------------------------------------------------------- ayarlar
+    match /settings/{id} {
+      allow read: if signedIn();            // IBAN + yönetici telefonu (onay bekleyen de görür)
+      allow write: if isManager();
+    }
+
+    match /units/{id} {
+      allow read: if approved();
+      allow write: if isManager();
+    }
+
+    // -------------------------------------------------------------- kullanıcılar
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isManager());
+
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'resident'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.get('unitId', null) == null
+        && request.resource.data.get('residentId', null) == null;
+
+      allow update: if isManager()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['name', 'phone', 'requestedUnitNo', 'requestedType', 'fcmTokens']));
+
+      allow delete: if isManager();
+    }
+
+    // Kişi kayıtları (telefon numaraları) — sadece yönetici
+    match /residents/{id} {
+      allow read, write: if isManager();
+    }
+
+    // -------------------------------------------------------------- borç & ödeme
+    match /charges/{id} {
+      allow read: if isManager() || ownsUnit(resource.data.unitId);
+      allow write: if isManager();
+    }
+
+    match /payments/{id} {
+      allow read: if isManager() || ownsUnit(resource.data.unitId);
+      allow write: if isManager();
+    }
+
+    // Sakinin "ödedim" bildirimi: kendi dairesi için oluşturabilir, onay/red yöneticide
+    match /notices/{id} {
+      allow read: if isManager() || ownsUnit(resource.data.unitId);
+      allow create: if ownsUnit(request.resource.data.unitId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && positiveInt(request.resource.data.amount);
+      allow update, delete: if isManager();
+    }
+
+    // -------------------------------------------------------------- kasa
+    match /expenses/{id} {
+      allow read: if approved();
+      allow write: if isManager();
+    }
+
+    match /incomes/{id} {
+      allow read, write: if isManager();
+    }
+
+    match /tasks/{id} {
+      allow read, write: if isManager();
+    }
+
+    // Otomatik hatırlatma kayıtları — sunucu görevi (yönetici SDK) yazar, yönetici okur
+    match /reminderLog/{id} {
+      allow read: if isManager();
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------- iletişim
+    match /announcements/{id} {
+      allow read: if approved();
+      allow write: if isManager();
+    }
+
+    match /polls/{pollId} {
+      allow read: if approved();
+      allow write: if isManager();
+
+      // Doküman kimliği = daire kimliği → her daire tek oy
+      match /votes/{unitId} {
+        allow read: if approved();
+        allow create, update: if ownsUnit(unitId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.option is int
+          && request.resource.data.option >= 0
+          && request.resource.data.option < get(/databases/$(db)/documents/polls/$(pollId)).data.options.size()
+          && get(/databases/$(db)/documents/polls/$(pollId)).data.closed == false;
+        allow delete: if isManager();
+      }
+    }
+
+    // -------------------------------------------------------------- ekler (dekontlar)
+    // unitId == null → herkese açık (gider dekontu); dolu → sadece o daire + yönetici
+    match /attachments/{aid} {
+      allow read: if isManager()
+        || (approved() && (resource.data.unitId == null || ownsUnit(resource.data.unitId)));
+      allow create: if isManager()
+        || (request.resource.data.unitId != null && ownsUnit(request.resource.data.unitId)
+            && request.resource.data.createdBy == request.auth.uid);
+      allow update: if false;
+      allow delete: if isManager();
+
+      match /chunks/{cid} {
+        allow read: if isManager()
+          || (approved() && (resource.data.unitId == null || ownsUnit(resource.data.unitId)));
+        allow create: if isManager()
+          || (request.resource.data.unitId != null && ownsUnit(request.resource.data.unitId));
+        allow update: if false;
+        allow delete: if isManager();
+      }
+    }
+  }
+}
