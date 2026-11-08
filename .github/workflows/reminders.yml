@@ -1,4 +1,5 @@
 # Otomatik borç hatırlatma — her sabah 10:00 (Türkiye) çalışır.
+# Zamanlanmış çalışma GitHub tarafından varsayılan daldan (master) tetiklenir.
 # Gerekli secret: FIREBASE_SERVICE_ACCOUNT  (Firebase Console → Proje ayarları →
 #   Hizmet hesapları → "Yeni özel anahtar oluştur" ile inen JSON'un tamamı)
 name: Borç hatırlatma
@@ -20,10 +21,14 @@ concurrency:
 
 jobs:
   remind:
+    # Sadece master: servis anahtarı başka dallardaki (denenmemiş) kodla kullanılmasın
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master
 
       - uses: subosito/flutter-action@v2
         with:
