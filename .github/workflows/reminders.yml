@@ -23,10 +23,10 @@ jobs:
   remind:
     # Sadece master: servis anahtarı başka dallardaki (denenmemiş) kodla kullanılmasın
     if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # sabit sürüm (ubuntu-latest Ekim 2026 itibarıyla 26.04e geçiyor)
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: master
 
