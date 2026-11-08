@@ -752,7 +752,7 @@ class AppSettings {
     this.bankName = 'Türkiye İş Bankası',
     this.accountName = 'Papatya Apartmanı Kat Malikleri Yönetim Kurulu Başkanlığı',
     this.iban = 'TR890006400000153005538361',
-    this.defaultDues = 350000,
+    this.defaultDues = 50000, // 500 ₺
     this.paymentTermDays = 30,
     this.interestEnabled = true,
     this.monthlyInterestRate = 0.05,
