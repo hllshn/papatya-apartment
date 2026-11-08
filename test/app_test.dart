@@ -55,7 +55,8 @@ void main() {
     expect(find.text('D16'), findsOneWidget);
 
     await tapNav(tester, 'Üyeler');
-    expect(find.text('Toplam Üye'), findsOneWidget);
+    expect(find.text('Oturan'), findsOneWidget);
+    expect(find.text('Ayrılan'), findsOneWidget);
     expect(find.text('Can Yılmaz'), findsOneWidget);
 
     await tapNav(tester, 'Kasa');

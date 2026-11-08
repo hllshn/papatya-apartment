@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/contact.dart';
+import '../../core/dates.dart';
 import '../../core/messages.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
@@ -17,7 +18,7 @@ class MembersScreen extends ConsumerStatefulWidget {
   ConsumerState<MembersScreen> createState() => _MembersScreenState();
 }
 
-enum _Filter { all, owner, tenant, debtor, noApp }
+enum _Filter { all, owner, tenant, debtor, noApp, left }
 
 class _MembersScreenState extends ConsumerState<MembersScreen> {
   String _q = '';
@@ -36,8 +37,10 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       final no = units[r.unitId]?.no;
       final matches = q.isEmpty || r.name.toLowerCase().contains(q) || r.phone.contains(q) || '$no' == q || 'daire $no'.contains(q);
       if (!matches) return false;
+      if (_filter == _Filter.left) return r.hasLeft;
+      if (r.hasLeft) return false; // diğer filtreler sadece oturanları gösterir
       return switch (_filter) {
-        _Filter.all => true,
+        _Filter.all || _Filter.left => true,
         _Filter.owner => r.type == ResidentType.owner,
         _Filter.tenant => r.type == ResidentType.tenant,
         _Filter.debtor => ledgerFor(ledgers, r.unitId).hasDebt,
@@ -62,11 +65,11 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       body: Constrained(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
           Row(children: [
-            Expanded(child: _HeadStat(Icons.people, 'Toplam Üye', '${residents.length}', AppColors.navy)),
-            const SizedBox(width: 8),
-            Expanded(child: _HeadStat(Icons.check_circle, 'Aktif', '${active.length}', AppColors.green)),
+            Expanded(child: _HeadStat(Icons.people, 'Oturan', '${active.length}', AppColors.green)),
             const SizedBox(width: 8),
             Expanded(child: _HeadStat(Icons.badge_outlined, 'Malik/Kiracı', '$owners/${active.length - owners}', AppColors.navy)),
+            const SizedBox(width: 8),
+            Expanded(child: _HeadStat(Icons.logout, 'Ayrılan', '${residents.length - active.length}', AppColors.grey)),
           ]),
           const SizedBox(height: 12),
           TextField(
@@ -78,11 +81,12 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(children: [
               for (final (f, label) in [
-                (_Filter.all, 'Tümü'),
+                (_Filter.all, 'Oturanlar'),
                 (_Filter.owner, 'Malikler'),
                 (_Filter.tenant, 'Kiracılar'),
                 (_Filter.debtor, 'Borçlular'),
                 (_Filter.noApp, 'Uygulamayı kullanmayan'),
+                (_Filter.left, 'Ayrılanlar'),
               ])
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
@@ -130,7 +134,8 @@ class ResidentTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = resident;
-    final debt = showDebt ? ledgerFor(ref.watch(ledgersProvider), r.unitId).totalDue : 0;
+    // Borç daireye aittir; daireden ayrılmış kişinin satırında gösterilmez
+    final debt = showDebt && r.active ? ledgerFor(ref.watch(ledgersProvider), r.unitId).totalDue : 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(
@@ -169,7 +174,9 @@ class ResidentTile extends ConsumerWidget {
               const SizedBox(height: 4),
               Wrap(spacing: 6, runSpacing: 4, children: [
                 Pill(r.type.label, color: r.type == ResidentType.owner ? AppColors.navyDark : AppColors.blue, bg: AppColors.greySoft),
-                if (!r.active) const Pill('Pasif', color: AppColors.grey),
+                if (r.hasLeft)
+                  Pill(r.moveOutDate == null ? 'Ayrıldı' : 'Ayrıldı · ${fmtDateShort(r.moveOutDate!)}',
+                      color: AppColors.grey, icon: Icons.logout),
                 if (debt > 0) Pill(formatTL(debt), color: AppColors.red, icon: Icons.money_off, outlined: true),
               ]),
             ]),
@@ -180,11 +187,131 @@ class ResidentTile extends ConsumerWidget {
               icon: const Icon(Icons.chat, color: AppColors.whatsapp),
               onPressed: () => openWhatsApp(context, r.phone, text: 'Merhaba ${r.name.split(' ').first}, '),
             ),
-            IconButton(tooltip: 'Ara', icon: const Icon(Icons.call, color: AppColors.navy), onPressed: () => callPhone(context, r.phone)),
+            PopupMenuButton<String>(
+              tooltip: 'İşlemler',
+              icon: const Icon(Icons.more_vert, color: AppColors.muted),
+              onSelected: (v) {
+                switch (v) {
+                  case 'edit':
+                    showResidentSheet(context, existing: r);
+                  case 'call':
+                    callPhone(context, r.phone);
+                  case 'left':
+                    markResidentLeft(context, ref, r, unitNo);
+                  case 'back':
+                    reactivateResident(context, ref, r);
+                  case 'farewell':
+                    shareToWhatsApp(context, farewellText(ref.read(settingsValueProvider), r.name, unitNo));
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: _MenuRow(Icon(Icons.edit_outlined), 'Bilgileri düzenle')),
+                if (r.phone.isNotEmpty) const PopupMenuItem(value: 'call', child: _MenuRow(Icon(Icons.call), 'Ara')),
+                if (r.active)
+                  const PopupMenuItem(
+                    value: 'left',
+                    child: _MenuRow(Icon(Icons.logout, color: AppColors.red), 'Ayrıldı olarak işaretle'),
+                  )
+                else ...[
+                  const PopupMenuItem(value: 'farewell', child: _MenuRow(Icon(Icons.waving_hand_outlined), 'Veda mesajı gönder')),
+                  const PopupMenuItem(value: 'back', child: _MenuRow(Icon(Icons.undo), 'Tekrar aktif yap')),
+                ],
+              ],
+            ),
           ]),
         ]),
       ),
     );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow(this.icon, this.text);
+  final Icon icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        icon,
+        const SizedBox(width: 12),
+        Flexible(child: Text(text)),
+      ]);
+}
+
+/// Kişiyi "ayrıldı" yapar: kayıt silinmez, uygulama erişimi kapanır,
+/// isteğe bağlı olarak veda mesajı WhatsApp'ta hazır açılır.
+Future<bool> markResidentLeft(BuildContext context, WidgetRef ref, Resident r, int unitNo) async {
+  var date = DateTime.now();
+  var sendFarewell = true;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: const Text('Ayrıldı olarak işaretle'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${r.name} (Daire $unitNo) daireden ayrıldı olarak işaretlenecek.'
+              '${r.uid != null ? ' Uygulama erişimi kapatılır.' : ''} Kayıt ve geçmiş ödemeler silinmez.'),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: () async {
+              final d = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime(2000), lastDate: DateTime(2100));
+              if (d != null) set(() => date = d);
+            },
+            child: InputDecorator(
+              decoration: const InputDecoration(labelText: 'Ayrılış tarihi', prefixIcon: Icon(Icons.event), isDense: true),
+              child: Text(fmtDate(date)),
+            ),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: sendFarewell,
+            onChanged: (v) => set(() => sendFarewell = v ?? true),
+            title: const Text('Veda mesajını WhatsApp\'ta paylaş'),
+            secondary: const Icon(Icons.chat, color: AppColors.whatsapp),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red, minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ayrıldı'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (go != true || !context.mounted) return false;
+  // Kaydettikten sonra bu satır listeden kalkabilir (filtre) → gerekenleri şimdiden al
+  final repo = ref.read(repositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  final farewell = farewellText(ref.read(settingsValueProvider), r.name, unitNo);
+  try {
+    await repo.saveResident(r.copyWith(active: false, moveOutDate: date));
+    if (r.uid != null) await repo.assignUserUnit(r.uid!, null);
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('İşlem başarısız: $e'), backgroundColor: AppColors.red));
+    return false;
+  }
+  messenger.showSnackBar(SnackBar(content: Text('${r.name} ayrıldı olarak işaretlendi')));
+  if (sendFarewell && !await launchWhatsAppShare(farewell)) {
+    messenger.showSnackBar(const SnackBar(content: Text('WhatsApp açılamadı; veda mesajını üye menüsünden tekrar gönderebilirsiniz')));
+  }
+  return true;
+}
+
+Future<void> reactivateResident(BuildContext context, WidgetRef ref, Resident r) async {
+  if (!await confirm(context, 'Tekrar aktif yap', '${r.name} yeniden dairede oturan olarak işaretlensin mi?', ok: 'Aktif Yap', danger: false) ||
+      !context.mounted) {
+    return;
+  }
+  final repo = ref.read(repositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await repo.saveResident(r.copyWith(active: true, clearMoveOut: true));
+    if (r.uid != null) await repo.assignUserUnit(r.uid!, r.unitId);
+    messenger.showSnackBar(SnackBar(content: Text('${r.name} tekrar aktif')));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('İşlem başarısız: $e'), backgroundColor: AppColors.red));
   }
 }
 
@@ -206,7 +333,6 @@ class _ResidentFormState extends ConsumerState<ResidentForm> {
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
   late String? _unitId = widget.existing?.unitId ?? widget.unitId;
   late ResidentType _type = widget.existing?.type ?? ResidentType.owner;
-  late bool _active = widget.existing?.active ?? true;
   late DateTime? _moveIn = widget.existing?.moveInDate;
 
   @override
@@ -260,13 +386,17 @@ class _ResidentFormState extends ConsumerState<ResidentForm> {
             ),
             const SizedBox(height: 12),
             TextFormField(controller: _note, decoration: const InputDecoration(labelText: 'Not', prefixIcon: Icon(Icons.notes))),
-            if (e != null)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Aktif (dairede oturuyor)'),
-                subtitle: const Text('Taşınan kişiyi silmek yerine pasif yapın'),
-                value: _active,
-                onChanged: (v) => setState(() => _active = v),
+            if (e != null && e.uid != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Icon(Icons.verified, size: 16, color: AppColors.blue),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text('Uygulama hesabı bağlı: ad ve telefon değişikliği hesabına da yansır.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ),
+                ]),
               ),
             const SizedBox(height: 16),
             FilledButton.icon(icon: const Icon(Icons.check), label: const Text('Kaydet'), onPressed: _save),
@@ -279,6 +409,35 @@ class _ResidentFormState extends ConsumerState<ResidentForm> {
               ),
             ],
             if (e != null) ...[
+              const SizedBox(height: 8),
+              if (e.active)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Ayrıldı olarak işaretle'),
+                  onPressed: () async {
+                    final no = units.where((u) => u.id == e.unitId).firstOrNull?.no ?? 0;
+                    final nav = Navigator.of(context);
+                    if (await markResidentLeft(context, ref, e, no)) nav.pop();
+                  },
+                )
+              else
+                AppCard(
+                  color: AppColors.greySoft,
+                  child: Row(children: [
+                    const Icon(Icons.logout, color: AppColors.muted),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Ayrıldı${e.moveOutDate == null ? '' : ' · ${fmtDate(e.moveOutDate!)}'}')),
+                    TextButton(
+                      onPressed: () async {
+                        final nav = Navigator.of(context);
+                        await reactivateResident(context, ref, e);
+                        nav.pop();
+                      },
+                      child: const Text('Tekrar aktif yap'),
+                    ),
+                  ]),
+                ),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(
@@ -321,21 +480,26 @@ class _ResidentFormState extends ConsumerState<ResidentForm> {
     if (!_form.currentState!.validate()) return;
     final repo = ref.read(repositoryProvider);
     final e = widget.existing;
+    final name = _name.text.trim();
+    final phone = phoneFromField(_phone.text);
+    final active = e?.active ?? true;
     final ok = await guarded(context, () async {
       await repo.saveResident(Resident(
         id: e?.id ?? repo.newId('residents'),
-        name: _name.text.trim(),
-        phone: phoneFromField(_phone.text),
+        name: name,
+        phone: phone,
         unitId: _unitId!,
         type: _type,
-        active: _active,
+        active: active,
         uid: e?.uid,
         note: _note.text.trim(),
         moveInDate: _moveIn,
+        moveOutDate: e?.moveOutDate,
       ));
-      // Bağlı uygulama hesabının erişimini kişinin durumuyla senkron tut
-      if (e?.uid != null && (e!.unitId != _unitId || e.active != _active)) {
-        await repo.assignUserUnit(e.uid!, _active ? _unitId : null);
+      if (e?.uid != null) {
+        // Bağlı uygulama hesabı: daire değiştiyse erişimi taşı, ad/telefon değiştiyse hesabı güncelle
+        if (active && e!.unitId != _unitId) await repo.assignUserUnit(e.uid!, _unitId);
+        if (e!.name != name || e.phone != phone) await repo.updateUserContact(e.uid!, name: name, phone: phone);
       }
     }, success: 'Kişi kaydedildi');
     if (ok && mounted) Navigator.pop(context);

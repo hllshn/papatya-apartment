@@ -6,6 +6,7 @@ import 'package:papatya_apt/core/messages.dart';
 import 'package:papatya_apt/data/demo_repository.dart';
 import 'package:papatya_apt/data/models.dart';
 import 'package:papatya_apt/data/providers.dart';
+import 'package:papatya_apt/features/manager/members_screen.dart';
 import 'package:papatya_apt/features/manager/receipts_screen.dart';
 import 'package:papatya_apt/main.dart';
 
@@ -95,6 +96,66 @@ void main() {
     expect(find.text('1 dekontu paylaş'), findsOneWidget);
   });
 
+  testWidgets('Yönetici kişiyi "ayrıldı" yapar: erişim kapanır, listeden çıkar, Ayrılanlar\'da görünür', (tester) async {
+    final (repo, _) = await boot(tester);
+    await openMembers(tester);
+    expect(find.text('Fatma Şahin'), findsOneWidget);
+    await openMenuFor(tester, 'Fatma Şahin');
+    await tester.tap(find.text('Ayrıldı olarak işaretle'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Uygulama erişimi kapatılır'), findsOneWidget);
+    expect(find.text('Veda mesajını WhatsApp\'ta paylaş'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Ayrıldı'));
+    await tester.pumpAndSettle();
+
+    final r3 = (await repo.residents().first).firstWhere((r) => r.id == 'r3');
+    expect(r3.active, isFalse);
+    expect(r3.moveOutDate, isNotNull);
+    final u = (await repo.users().first).firstWhere((u) => u.uid == DemoRepository.residentUid);
+    expect(u.unitId, isNull, reason: 'taşınan kişinin uygulama erişimi kapanmalı');
+
+    expect(find.text('Fatma Şahin'), findsNothing); // oturanlar listesinden çıktı
+    await tester.drag(find.byType(ListView).first, const Offset(0, 3000)); // listenin başına dön
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Ayrılanlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ayrılanlar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fatma Şahin'), findsOneWidget);
+    expect(find.textContaining('Ayrıldı ·'), findsOneWidget);
+
+    // geri al
+    await openMenuFor(tester, 'Fatma Şahin');
+    await tester.tap(find.text('Tekrar aktif yap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Aktif Yap'));
+    await tester.pumpAndSettle();
+    expect((await repo.residents().first).firstWhere((r) => r.id == 'r3').active, isTrue);
+    expect((await repo.users().first).firstWhere((u) => u.uid == DemoRepository.residentUid).unitId, 'd03');
+  });
+
+  testWidgets('Yönetici adı/telefonu düzenler, bağlı uygulama hesabına da yansır', (tester) async {
+    final (repo, _) = await boot(tester);
+    await openMembers(tester);
+    await openMenuFor(tester, 'Fatma Şahin');
+    await tester.tap(find.text('Bilgileri düzenle'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Uygulama hesabı bağlı'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Ad Soyad'), 'Fatma Şahin Yılmaz');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Telefon'), '5551234567');
+    await tester.ensureVisible(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    final r3 = (await repo.residents().first).firstWhere((r) => r.id == 'r3');
+    expect(r3.name, 'Fatma Şahin Yılmaz');
+    expect(r3.phone, '05551234567');
+    expect(r3.active, isTrue);
+    final u = (await repo.users().first).firstWhere((u) => u.uid == DemoRepository.residentUid);
+    expect(u.name, 'Fatma Şahin Yılmaz');
+    expect(u.phone, '05551234567');
+  });
+
   testWidgets('Hoş geldin metni düzenlenip kaydedilir', (tester) async {
     final (repo, _) = await boot(tester);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Asistan')));
@@ -112,4 +173,18 @@ void main() {
     await tester.pumpAndSettle();
     expect((await repo.settings().first).welcomeTemplate, 'Hoş geldin {ad}! Daire {daire} artık senin.');
   });
+}
+
+// ---------------------------------------------------------------- Ayrıldı / düzenleme
+Future<void> openMembers(WidgetTester tester) async {
+  await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Üyeler')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> openMenuFor(WidgetTester tester, String name) async {
+  final tile = find.ancestor(of: find.text(name), matching: find.byType(ResidentTile)).first;
+  await tester.ensureVisible(tile);
+  await tester.pumpAndSettle();
+  await tester.tap(find.descendant(of: tile, matching: find.byTooltip('İşlemler')));
+  await tester.pumpAndSettle();
 }

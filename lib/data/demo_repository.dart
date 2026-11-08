@@ -206,6 +206,15 @@ class DemoRepository implements Repository {
   Future<void> setUserRole(String uid, UserRole role) async => _users.put(_users.items[uid]!.copyWith(role: role));
 
   @override
+  Future<void> updateUserContact(String uid, {required String name, required String phone}) async {
+    final u = _users.items[uid];
+    if (u == null) return;
+    final updated = u.copyWith(name: name, phone: phone);
+    _users.put(updated);
+    if (_user.value?.uid == uid) _user.set(updated);
+  }
+
+  @override
   Future<void> assignUserUnit(String uid, String? unitId) async {
     final u = _users.items[uid];
     if (u == null) return;

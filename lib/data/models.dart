@@ -192,6 +192,7 @@ class Resident {
   final String? uid; // bağlı uygulama hesabı
   final String note;
   final DateTime? moveInDate;
+  final DateTime? moveOutDate; // ayrıldıysa ayrılış tarihi
 
   const Resident({
     required this.id,
@@ -203,7 +204,10 @@ class Resident {
     this.uid,
     this.note = '',
     this.moveInDate,
+    this.moveOutDate,
   });
+
+  bool get hasLeft => !active;
 
   factory Resident.fromMap(String id, Map<String, dynamic> m) => Resident(
         id: id,
@@ -215,6 +219,7 @@ class Resident {
         uid: m['uid'],
         note: m['note'] ?? '',
         moveInDate: readDate(m['moveInDate']),
+        moveOutDate: readDate(m['moveOutDate']),
       );
 
   Map<String, dynamic> toMap() => {
@@ -226,9 +231,10 @@ class Resident {
         'uid': uid,
         'note': note,
         'moveInDate': moveInDate,
+        'moveOutDate': moveOutDate,
       };
 
-  Resident copyWith({String? uid, bool? active}) => Resident(
+  Resident copyWith({String? uid, bool? active, DateTime? moveOutDate, bool clearMoveOut = false}) => Resident(
         id: id,
         name: name,
         phone: phone,
@@ -238,6 +244,7 @@ class Resident {
         uid: uid ?? this.uid,
         note: note,
         moveInDate: moveInDate,
+        moveOutDate: clearMoveOut ? null : (moveOutDate ?? this.moveOutDate),
       );
 }
 

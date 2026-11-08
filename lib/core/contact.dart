@@ -22,7 +22,12 @@ String displayPhone(String raw) {
 }
 
 Future<void> _open(BuildContext context, Uri uri) async {
-  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    ok = false;
+  }
   if (!ok && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Uygulama açılamadı')));
   }
@@ -36,6 +41,16 @@ Future<void> openWhatsApp(BuildContext context, String phone, {String text = ''}
     return;
   }
   await _open(context, Uri.parse('https://wa.me/$n${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}'));
+}
+
+/// Bağlamdan bağımsız WhatsApp paylaşımı (ekrandaki satır kaybolsa da çalışır).
+/// Açılamazsa false döner.
+Future<bool> launchWhatsAppShare(String text) async {
+  try {
+    return await launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Kişi/grup seçerek WhatsApp'ta paylaş (grup mesajları için)

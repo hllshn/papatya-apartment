@@ -33,6 +33,9 @@ abstract class Repository {
   Future<void> setUserStatus(String uid, UserStatus status);
   Future<void> setUserRole(String uid, UserRole role);
 
+  /// Yönetici, bağlı uygulama hesabının ad/telefon bilgisini günceller.
+  Future<void> updateUserContact(String uid, {required String name, required String phone});
+
   /// Kullanıcının daire bağlantısını değiştirir; null → erişim kaldırılır (taşınan kişi).
   Future<void> assignUserUnit(String uid, String? unitId);
 

@@ -132,6 +132,29 @@ void main() {
     await shot(t, '21_sablon_duzenle');
   }, skip: !_enabled);
 
+  testWidgets('ayrıldı akışı', (t) async {
+    await boot(t, DemoRepository.managerUid);
+    await nav(t, 'Üyeler');
+    await t.ensureVisible(find.text('Fatma Şahin'));
+    await t.pumpAndSettle();
+    final menu = find.descendant(
+        of: find.ancestor(of: find.text('Fatma Şahin'), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'ResidentTile')).first,
+        matching: find.byTooltip('İşlemler'));
+    await t.tap(menu);
+    await shot(t, '22_uye_menu');
+    await t.tap(find.text('Ayrıldı olarak işaretle'));
+    await shot(t, '23_ayrildi_dialog');
+    await t.tap(find.widgetWithText(FilledButton, 'Ayrıldı'));
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.widgetWithText(ChoiceChip, 'Ayrılanlar'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ChoiceChip, 'Ayrılanlar'));
+    await shot(t, '24_ayrilanlar');
+  }, skip: !_enabled);
+
   testWidgets('onay bekleyen', (t) async {
     await boot(t, DemoRepository.pendingUid);
     await shot(t, '17_onay_bekliyor');

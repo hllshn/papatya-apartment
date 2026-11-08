@@ -174,6 +174,10 @@ class FirestoreRepository implements Repository {
   Future<void> setUserRole(String uid, UserRole role) => _c('users').doc(uid).update({'role': role.name});
 
   @override
+  Future<void> updateUserContact(String uid, {required String name, required String phone}) =>
+      _c('users').doc(uid).update({'name': name, 'phone': phone});
+
+  @override
   Future<void> assignUserUnit(String uid, String? unitId) => _c('users').doc(uid).update({'unitId': unitId});
 
   // ------------------------------------------------------------- Ayarlar & daireler
