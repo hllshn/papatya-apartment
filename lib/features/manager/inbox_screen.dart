@@ -243,6 +243,9 @@ class _NoticeCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final n = notice;
     final repo = ref.read(repositoryProvider);
+    // Ödeme, bildirimi gönderen kişinin tarafına (malik/kiracı) sayılır
+    final sender = (ref.watch(usersProvider).value ?? const <AppUser>[]).where((u) => u.uid == n.uid).firstOrNull;
+    final party = sender?.residentType;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -253,7 +256,8 @@ class _NoticeCard extends ConsumerWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Daire $unitNo • ${n.senderName}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                Text('Ödeme tarihi: ${fmtDate(n.date)}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                Text('Ödeme tarihi: ${fmtDate(n.date)} · ${partyLabel(party)} borcuna sayılır',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13)),
               ]),
             ),
             Text(formatTL(n.amount), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.green)),
@@ -296,6 +300,7 @@ class _NoticeCard extends ConsumerWidget {
                       note: n.note,
                       attachmentIds: n.attachmentIds,
                       noticeId: n.id,
+                      party: party,
                     ),
                   ),
                   success: 'Ödeme daireye işlendi',

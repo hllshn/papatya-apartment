@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/contact.dart';
 import '../../core/dates.dart';
+import '../../core/ledger.dart';
 import '../../core/messages.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
@@ -33,6 +34,14 @@ class UnitDetailScreen extends ConsumerWidget {
       ..sort((a, b) => b.date.compareTo(a.date));
     final repo = ref.read(repositoryProvider);
     final primary = primaryResident(residents, unitId);
+    final active = residents.where((r) => r.active).toList();
+    // Malik ve kiracı ayrı takip: dairede kiracı varsa veya kayıtlar taraflara ayrılmışsa
+    final split = ledger.hasPartySplit || active.any((r) => r.type == ResidentType.tenant);
+    final parties = <ResidentType?>[
+      ResidentType.owner,
+      if (active.any((r) => r.type == ResidentType.tenant) || ledger.byParty.containsKey(ResidentType.tenant)) ResidentType.tenant,
+      if (ledger.byParty.containsKey(null)) null,
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -89,7 +98,17 @@ class UnitDetailScreen extends ConsumerWidget {
               ),
             ),
           ]),
-          if (ledger.hasDebt && primary != null) ...[
+          if (split) ...[
+            const SectionHeader('Malik / Kiracı Borç Durumu'),
+            for (final p in parties)
+              _PartyCard(
+                unit: unit,
+                party: p,
+                ledger: ledger.party(p),
+                resident: residentOfParty(residents, unitId, p),
+              ),
+          ],
+          if (!split && ledger.hasDebt && primary != null) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.chat, color: AppColors.whatsapp),
@@ -107,6 +126,20 @@ class UnitDetailScreen extends ConsumerWidget {
             ChargeTile(
               status: c,
               now: ledger.now,
+              showParty: split,
+              onMarkPaid: () => showPaymentSheet(
+                context,
+                unitId: unitId,
+                party: c.charge.party,
+                partyGiven: true,
+                suggestedAmount: c.remaining + (c.charge.interestFree ? 0 : c.interestAccrued),
+                note: '${c.charge.title} — uygulama dışında ödendi',
+              ),
+              onChangeParty: (p) => guarded(
+                context,
+                () => repo.updateCharge(p == null ? c.charge.copyWith(clearParty: true) : c.charge.copyWith(party: p)),
+                success: '"${c.charge.title}" sorumlusu: ${partyLabel(p)}',
+              ),
               onDelete: () async {
                 if (await confirm(context, 'Borcu sil', '"${c.charge.title}" (${formatTL(c.charge.amount)}) silinsin mi?') && context.mounted) {
                   await guarded(context, () => repo.deleteCharge(c.charge.id), success: 'Borç silindi');
@@ -125,7 +158,13 @@ class UnitDetailScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(formatTL(p.amount), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.green)),
+                      Row(children: [
+                        Text(formatTL(p.amount), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.green)),
+                        if (split) ...[
+                          const SizedBox(width: 8),
+                          Flexible(child: Pill(partyLabel(p.party), color: AppColors.navyDark, bg: AppColors.greySoft)),
+                        ],
+                      ]),
                       Text('${fmtDate(p.date)} • ${p.method.label}${p.payerName.isEmpty ? '' : ' • ${p.payerName}'}',
                           style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                       if (p.note.isNotEmpty) Text(p.note, style: const TextStyle(fontSize: 13)),
@@ -184,6 +223,77 @@ class UnitDetailScreen extends ConsumerWidget {
       context,
       () => ref.read(repositoryProvider).saveUnit(unit.copyWith(monthlyDues: v, clearDues: v == null, duesEnabled: enabled)),
       success: 'Aidat tutarı güncellendi',
+    );
+  }
+}
+
+/// Bir tarafın (malik / kiracı / ortak) borç kartı: tutar, gecikme, ödeme al, hatırlat
+class _PartyCard extends ConsumerWidget {
+  const _PartyCard({required this.unit, required this.party, required this.ledger, required this.resident});
+  final Unit unit;
+  final ResidentType? party;
+  final UnitLedger ledger;
+  final Resident? resident;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsValueProvider);
+    final debt = ledger.totalDue;
+    final overdue = ledger.overdueCharges.isNotEmpty;
+    final color = debt == 0 ? AppColors.green : (overdue ? AppColors.red : AppColors.orange);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        borderColor: color.withValues(alpha: 0.3),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleIcon(
+              party == ResidentType.owner ? Icons.key_outlined : (party == ResidentType.tenant ? Icons.home_outlined : Icons.groups_outlined),
+              color: color,
+              size: 40,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${partyLabel(party)}${resident != null && party != null ? ' · ${resident!.name}' : ''}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  debt == 0
+                      ? (ledger.credit > 0 ? 'Borç yok · avans ${formatTL(ledger.credit)}' : 'Borç yok')
+                      : '${ledger.interestDue > 0 ? 'faiz ${formatTL(ledger.interestDue)} dahil' : ''}'
+                          '${overdue ? '${ledger.interestDue > 0 ? ' · ' : ''}${ledger.maxOverdueDays} gün gecikme' : ''}',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                ),
+              ]),
+            ),
+            Text(formatTL(debt), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: color)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: AppColors.green),
+                icon: const Icon(Icons.add_card, size: 18),
+                label: const Text('Ödeme Al'),
+                onPressed: () => showPaymentSheet(context, unitId: unit.id, party: party, partyGiven: true, suggestedAmount: debt),
+              ),
+            ),
+            if (debt > 0 && resident != null && resident!.phone.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  icon: const Icon(Icons.chat, size: 18, color: AppColors.whatsapp),
+                  label: const Text('Hatırlat'),
+                  onPressed: () => openWhatsApp(context, resident!.phone,
+                      text: debtReminderText(s: s, unit: unit, name: resident!.name, ledger: ledger)),
+                ),
+              ),
+            ],
+          ]),
+        ]),
+      ),
     );
   }
 }

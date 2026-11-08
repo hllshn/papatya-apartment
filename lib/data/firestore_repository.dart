@@ -162,6 +162,7 @@ class FirestoreRepository implements Repository {
       'status': UserStatus.approved.name,
       'unitId': unitId,
       'residentId': residentRef.id,
+      'residentType': type.name,
     });
     await batch.commit();
   }
@@ -174,8 +175,8 @@ class FirestoreRepository implements Repository {
   Future<void> setUserRole(String uid, UserRole role) => _c('users').doc(uid).update({'role': role.name});
 
   @override
-  Future<void> updateUserContact(String uid, {required String name, required String phone}) =>
-      _c('users').doc(uid).update({'name': name, 'phone': phone});
+  Future<void> updateUserContact(String uid, {required String name, required String phone, ResidentType? residentType}) =>
+      _c('users').doc(uid).update({'name': name, 'phone': phone, 'residentType': ?residentType?.name});
 
   @override
   Future<void> assignUserUnit(String uid, String? unitId) => _c('users').doc(uid).update({'unitId': unitId});

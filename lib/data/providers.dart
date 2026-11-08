@@ -84,7 +84,7 @@ final ledgersProvider = Provider<Map<String, UnitLedger>>((ref) {
   final ids = {...charges.map((c) => c.unitId), ...payments.map((p) => p.unitId)};
   return {
     for (final id in ids)
-      id: computeLedger(
+      id: computeUnitLedger(
         unitId: id,
         charges: charges,
         payments: payments,

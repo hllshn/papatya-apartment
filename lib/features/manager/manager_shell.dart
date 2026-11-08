@@ -54,11 +54,13 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
           units = [for (var n = 1; n <= s.unitCount; n++) Unit(id: Unit.idFor(n), no: n, floor: Unit.floorFor(n))];
         }
         final charges = await ref.read(chargesProvider.future);
+        final residents = await ref.read(residentsProvider.future);
         final list = buildDuesCharges(
           period: period,
           units: units,
           settings: s,
           existingChargeIds: charges.map((c) => c.id).toSet(),
+          payerByUnit: duesPayers(residents),
         );
         if (list.isNotEmpty) await repo.addCharges(list);
         await repo.saveSettings(s.copyWith(lastAutoDuesPeriod: period));

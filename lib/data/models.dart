@@ -33,6 +33,16 @@ extension ResidentTypeLabel on ResidentType {
 T _enum<T extends Enum>(List<T> values, dynamic name, T fallback) =>
     values.firstWhere((e) => e.name == name, orElse: () => fallback);
 
+T? _enumOrNull<T extends Enum>(List<T> values, dynamic name) {
+  for (final e in values) {
+    if (e.name == name) return e;
+  }
+  return null;
+}
+
+/// Borcun / ödemenin tarafı için etiket: null → "Ortak" (daire geneli)
+String partyLabel(ResidentType? p) => p == null ? 'Ortak' : p.label;
+
 /// Uygulamaya Google/Apple ile giriş yapan hesap.
 class AppUser {
   final String uid;
@@ -48,6 +58,9 @@ class AppUser {
   /// Kayıt sırasında kullanıcının beyan ettiği daire / tip (yöneticiye yardımcı olur)
   final int? requestedUnitNo;
   final ResidentType requestedType;
+
+  /// Dairedeki rolü (onayda yönetici belirler). null → eski kayıt, tüm daire borcunu görür.
+  final ResidentType? residentType;
   final DateTime? createdAt;
 
   const AppUser({
@@ -62,6 +75,7 @@ class AppUser {
     this.residentId,
     this.requestedUnitNo,
     this.requestedType = ResidentType.owner,
+    this.residentType,
     this.createdAt,
   });
 
@@ -81,6 +95,7 @@ class AppUser {
         residentId: m['residentId'],
         requestedUnitNo: m['requestedUnitNo'] is num ? (m['requestedUnitNo'] as num).toInt() : null,
         requestedType: _enum(ResidentType.values, m['requestedType'], ResidentType.owner),
+        residentType: _enumOrNull(ResidentType.values, m['residentType']),
         createdAt: readDate(m['createdAt']),
       );
 
@@ -95,6 +110,7 @@ class AppUser {
         'residentId': residentId,
         'requestedUnitNo': requestedUnitNo,
         'requestedType': requestedType.name,
+        'residentType': residentType?.name,
         'createdAt': createdAt,
       };
 
@@ -107,6 +123,7 @@ class AppUser {
     String? residentId,
     int? requestedUnitNo,
     ResidentType? requestedType,
+    ResidentType? residentType,
   }) =>
       AppUser(
         uid: uid,
@@ -120,6 +137,7 @@ class AppUser {
         residentId: residentId ?? this.residentId,
         requestedUnitNo: requestedUnitNo ?? this.requestedUnitNo,
         requestedType: requestedType ?? this.requestedType,
+        residentType: residentType ?? this.residentType,
         createdAt: createdAt,
       );
 }
@@ -270,6 +288,9 @@ class Charge {
   final DateTime issueDate;
   final DateTime dueDate;
   final bool interestFree;
+
+  /// Borcun sorumlusu: malik / kiracı. null → ortak (daire geneli, eski kayıtlar)
+  final ResidentType? party;
   final DateTime? createdAt;
 
   const Charge({
@@ -282,6 +303,7 @@ class Charge {
     required this.issueDate,
     required this.dueDate,
     this.interestFree = false,
+    this.party,
     this.createdAt,
   });
 
@@ -298,6 +320,7 @@ class Charge {
         issueDate: readDate(m['issueDate']) ?? DateTime.now(),
         dueDate: readDate(m['dueDate']) ?? DateTime.now(),
         interestFree: m['interestFree'] ?? false,
+        party: _enumOrNull(ResidentType.values, m['party']),
         createdAt: readDate(m['createdAt']),
       );
 
@@ -310,10 +333,11 @@ class Charge {
         'issueDate': issueDate,
         'dueDate': dueDate,
         'interestFree': interestFree,
+        'party': party?.name,
         'createdAt': createdAt,
       };
 
-  Charge copyWith({bool? interestFree}) => Charge(
+  Charge copyWith({bool? interestFree, ResidentType? party, bool clearParty = false}) => Charge(
         id: id,
         unitId: unitId,
         kind: kind,
@@ -323,6 +347,7 @@ class Charge {
         issueDate: issueDate,
         dueDate: dueDate,
         interestFree: interestFree ?? this.interestFree,
+        party: clearParty ? null : (party ?? this.party),
         createdAt: createdAt,
       );
 }
@@ -352,6 +377,9 @@ class Payment {
   final String note;
   final List<String> attachmentIds;
   final String? noticeId;
+
+  /// Ödeyen taraf: malik / kiracı. null → ortak (daire geneli, eski kayıtlar)
+  final ResidentType? party;
   final DateTime? createdAt;
 
   const Payment({
@@ -364,6 +392,7 @@ class Payment {
     this.note = '',
     this.attachmentIds = const [],
     this.noticeId,
+    this.party,
     this.createdAt,
   });
 
@@ -377,6 +406,7 @@ class Payment {
         note: m['note'] ?? '',
         attachmentIds: readStrings(m['attachmentIds']),
         noticeId: m['noticeId'],
+        party: _enumOrNull(ResidentType.values, m['party']),
         createdAt: readDate(m['createdAt']),
       );
 
@@ -389,6 +419,7 @@ class Payment {
         'note': note,
         'attachmentIds': attachmentIds,
         'noticeId': noticeId,
+        'party': party?.name,
         'createdAt': createdAt,
       };
 }

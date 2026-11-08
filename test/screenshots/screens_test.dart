@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:papatya_apt/data/demo_repository.dart';
+import 'package:papatya_apt/data/models.dart';
 import 'package:papatya_apt/data/providers.dart';
 import 'package:papatya_apt/main.dart';
 
@@ -153,6 +154,28 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(ChoiceChip, 'Ayrılanlar'));
     await shot(t, '24_ayrilanlar');
+  }, skip: !_enabled);
+
+  testWidgets('malik kiracı ayrı borç', (t) async {
+    final repo = await boot(t, DemoRepository.managerUid);
+    await repo.addCharges([
+      Charge(
+        id: 'demirbas',
+        unitId: 'd02',
+        kind: ChargeKind.extra,
+        title: 'Çatı demirbaş payı',
+        amount: 120000,
+        issueDate: DateTime.now(),
+        dueDate: DateTime.now().add(const Duration(days: 30)),
+        party: ResidentType.owner,
+      ),
+    ]);
+    await t.pumpAndSettle();
+    await nav(t, 'Aidatlar');
+    await t.tap(find.textContaining('Mehmet Kaya').first);
+    await shot(t, '25_malik_kiraci');
+    await t.drag(find.byType(ListView).first, const Offset(0, -900));
+    await shot(t, '26_borc_sorumlu');
   }, skip: !_enabled);
 
   testWidgets('onay bekleyen', (t) async {

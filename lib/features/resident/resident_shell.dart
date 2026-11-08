@@ -28,7 +28,7 @@ class _ResidentShellState extends ConsumerState<ResidentShell> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider)!;
-    ref.listen(ledgersProvider, (_, next) => ReminderService.instance.syncResident(ledgerFor(next, me.unitId!)));
+    ref.listen(ledgersProvider, (_, next) => ReminderService.instance.syncResident(ledgerFor(next, me.unitId!).forViewer(me.residentType)));
     final pages = [
       _HomeTab(onNavigate: (i) => setState(() => _index = i)),
       const _DebtTab(),
@@ -65,7 +65,7 @@ class _HomeTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider)!;
     final s = ref.watch(settingsValueProvider);
-    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!);
+    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!).forViewer(me.residentType);
     final news = ref.watch(announcementsProvider).value ?? const [];
     final notices = ref.watch(noticesProvider).value ?? const [];
     final pendingNotice = notices.where((n) => n.status == NoticeStatus.pending).firstOrNull;
@@ -144,8 +144,11 @@ class _DebtTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider)!;
     final s = ref.watch(settingsValueProvider);
-    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!);
-    final payments = [...ref.watch(paymentsProvider).value ?? const <Payment>[]]..sort((a, b) => b.date.compareTo(a.date));
+    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!).forViewer(me.residentType);
+    final payments = [
+      for (final p in ref.watch(paymentsProvider).value ?? const <Payment>[])
+        if (me.residentType == null || p.party == null || p.party == me.residentType) p,
+    ]..sort((a, b) => b.date.compareTo(a.date));
     final notices = [...ref.watch(noticesProvider).value ?? const <PaymentNotice>[]]..sort((a, b) => b.date.compareTo(a.date));
     final open = ledger.openCharges.reversed.toList();
     final paid = ledger.charges.where((c) => c.isPaid).toList().reversed.toList();

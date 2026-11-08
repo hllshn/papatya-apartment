@@ -73,7 +73,7 @@ void main() {
     final before = ledgerFor(container.read(ledgersProvider), 'd11').totalDue;
     expect(before, greaterThan(0));
 
-    await repo.addPayment(Payment(id: 'tp', unitId: 'd11', amount: before, date: DateTime.now()));
+    await repo.addPayment(Payment(id: 'tp', unitId: 'd11', amount: before, date: DateTime.now(), party: ResidentType.owner));
     await tester.pumpAndSettle();
     expect(ledgerFor(container.read(ledgersProvider), 'd11').totalDue, 0);
   });

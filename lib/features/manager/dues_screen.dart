@@ -136,7 +136,13 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
 
   Future<void> _generate(String period, List<Unit> units, AppSettings s) async {
     final charges = ref.read(chargesProvider).value ?? const [];
-    final list = buildDuesCharges(period: period, units: units, settings: s, existingChargeIds: charges.map((c) => c.id).toSet());
+    final list = buildDuesCharges(
+      period: period,
+      units: units,
+      settings: s,
+      existingChargeIds: charges.map((c) => c.id).toSet(),
+      payerByUnit: duesPayers(ref.read(residentsProvider).value ?? const []),
+    );
     if (list.isEmpty) {
       showSnack(context, 'Tüm dairelerin bu ay aidatı zaten var');
       return;
@@ -169,7 +175,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
         iconColor: AppColors.red,
         children: [
           for (final u in units)
-            for (final r in residents.where((r) => r.unitId == u.id && r.active))
+            for (final r in residents.where((r) => r.unitId == u.id && r.active && ledgerFor(ledgers, u.id).forViewer(r.type).overdueCharges.isNotEmpty))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: AppCard(
@@ -178,7 +184,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Daire ${u.no} • ${r.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${formatTL(ledgerFor(ledgers, u.id).totalDue)} • ${ledgerFor(ledgers, u.id).maxOverdueDays} gün gecikme',
+                        Text('${r.type.label}: ${formatTL(ledgerFor(ledgers, u.id).forViewer(r.type).totalDue)} • ${ledgerFor(ledgers, u.id).forViewer(r.type).maxOverdueDays} gün gecikme',
                             style: const TextStyle(color: AppColors.red, fontSize: 13)),
                       ]),
                     ),
@@ -187,7 +193,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                       icon: const Icon(Icons.chat, size: 18),
                       label: const Text('Gönder'),
                       onPressed: () => openWhatsApp(context, r.phone,
-                          text: debtReminderText(s: s, unit: u, name: r.name, ledger: ledgerFor(ledgers, u.id))),
+                          text: debtReminderText(s: s, unit: u, name: r.name, ledger: ledgerFor(ledgers, u.id).forViewer(r.type))),
                     ),
                   ]),
                 ),

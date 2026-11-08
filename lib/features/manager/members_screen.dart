@@ -135,7 +135,7 @@ class ResidentTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = resident;
     // Borç daireye aittir; daireden ayrılmış kişinin satırında gösterilmez
-    final debt = showDebt && r.active ? ledgerFor(ref.watch(ledgersProvider), r.unitId).totalDue : 0;
+    final debt = showDebt && r.active ? ledgerFor(ref.watch(ledgersProvider), r.unitId).forViewer(r.type).totalDue : 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(
@@ -499,7 +499,9 @@ class _ResidentFormState extends ConsumerState<ResidentForm> {
       if (e?.uid != null) {
         // Bağlı uygulama hesabı: daire değiştiyse erişimi taşı, ad/telefon değiştiyse hesabı güncelle
         if (active && e!.unitId != _unitId) await repo.assignUserUnit(e.uid!, _unitId);
-        if (e!.name != name || e.phone != phone) await repo.updateUserContact(e.uid!, name: name, phone: phone);
+        if (e!.name != name || e.phone != phone || e.type != _type) {
+          await repo.updateUserContact(e.uid!, name: name, phone: phone, residentType: _type);
+        }
       }
     }, success: 'Kişi kaydedildi');
     if (ok && mounted) Navigator.pop(context);

@@ -68,7 +68,7 @@ class DemoRepository implements Repository {
     _users.put(AppUser(uid: managerUid, name: 'Site Yöneticisi', email: 'yonetici@papatya.app',
         phone: '05551112233', role: UserRole.manager, status: UserStatus.approved, unitId: 'd01', residentId: 'r1'));
     _users.put(AppUser(uid: residentUid, name: 'Fatma Şahin', email: 'fatma@example.com', phone: _residents.items['r3']!.phone,
-        status: UserStatus.approved, unitId: 'd03', residentId: 'r3'));
+        status: UserStatus.approved, unitId: 'd03', residentId: 'r3', residentType: ResidentType.owner));
     _users.put(AppUser(uid: pendingUid, name: 'Deniz Acar', email: 'deniz@example.com', phone: '05321234567',
         requestedUnitNo: 9, requestedType: ResidentType.tenant, createdAt: _now.subtract(const Duration(hours: 5))));
 
@@ -76,7 +76,12 @@ class DemoRepository implements Repository {
     final s = _settings.value;
     for (var back = 3; back >= 0; back--) {
       final period = periodKey(addMonths(_now, -back));
-      for (final c in buildDuesCharges(period: period, units: _units.items.values.toList(), settings: s, existingChargeIds: {})) {
+      for (final c in buildDuesCharges(
+          period: period,
+          units: _units.items.values.toList(),
+          settings: s,
+          existingChargeIds: {},
+          payerByUnit: duesPayers(_residents.items.values.toList()))) {
         _charges.put(c);
         final unitNo = int.parse(c.unitId.substring(1));
         final debtor = (unitNo == 3 && back <= 1) || (unitNo == 11 && back <= 2) || (unitNo == 7 && back == 0);
@@ -88,7 +93,8 @@ class DemoRepository implements Repository {
               unitId: c.unitId,
               amount: c.amount,
               date: payDay,
-              payerName: _residents.items['r$unitNo']!.name,
+              payerName: c.party == ResidentType.tenant ? 'Can Yılmaz' : _residents.items['r$unitNo']!.name,
+              party: c.party,
             ));
           }
         }
@@ -194,7 +200,7 @@ class DemoRepository implements Repository {
     } else {
       _residents.put(Resident(id: rid, name: user.name, phone: user.phone, unitId: unitId, type: type, uid: user.uid));
     }
-    final updated = user.copyWith(status: UserStatus.approved, unitId: unitId, residentId: rid);
+    final updated = user.copyWith(status: UserStatus.approved, unitId: unitId, residentId: rid, residentType: type);
     _users.put(updated);
     if (_user.value?.uid == user.uid) _user.set(updated);
   }
@@ -206,10 +212,10 @@ class DemoRepository implements Repository {
   Future<void> setUserRole(String uid, UserRole role) async => _users.put(_users.items[uid]!.copyWith(role: role));
 
   @override
-  Future<void> updateUserContact(String uid, {required String name, required String phone}) async {
+  Future<void> updateUserContact(String uid, {required String name, required String phone, ResidentType? residentType}) async {
     final u = _users.items[uid];
     if (u == null) return;
-    final updated = u.copyWith(name: name, phone: phone);
+    final updated = u.copyWith(name: name, phone: phone, residentType: residentType);
     _users.put(updated);
     if (_user.value?.uid == uid) _user.set(updated);
   }

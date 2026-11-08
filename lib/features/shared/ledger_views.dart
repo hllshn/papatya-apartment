@@ -5,6 +5,7 @@ import '../../core/dates.dart';
 import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'widgets.dart';
 
@@ -84,10 +85,21 @@ class _Part extends StatelessWidget {
 
 /// Tek bir borç satırı (aidat / ek ödeme) — durum, kalan ve işleyen faiz
 class ChargeTile extends StatelessWidget {
-  const ChargeTile({super.key, required this.status, required this.now, this.onDelete});
+  const ChargeTile({
+    super.key,
+    required this.status,
+    required this.now,
+    this.onDelete,
+    this.onMarkPaid,
+    this.onChangeParty,
+    this.showParty = false,
+  });
   final ChargeStatus status;
   final DateTime now;
   final VoidCallback? onDelete;
+  final VoidCallback? onMarkPaid; // yönetici: uygulama dışında ödendi
+  final ValueChanged<ResidentType?>? onChangeParty; // yönetici: sorumluyu değiştir
+  final bool showParty;
 
   @override
   Widget build(BuildContext context) {
@@ -100,16 +112,24 @@ class ChargeTile extends StatelessWidget {
             : status.isPartial
                 ? ('Kısmi ödendi', AppColors.orange)
                 : ('Bekliyor', AppColors.orange);
+    final managed = onDelete != null || onMarkPaid != null || onChangeParty != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: AppCard(
-        padding: EdgeInsets.fromLTRB(14, 12, onDelete == null ? 14 : 4, 12),
+        padding: EdgeInsets.fromLTRB(14, 12, managed ? 4 : 14, 12),
         child: Row(children: [
           CircleIcon(status.isPaid ? Icons.check : Icons.receipt_long, color: color, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              if (showParty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 2),
+                  child: Pill('Sorumlu: ${partyLabel(c.party)}',
+                      color: c.party == ResidentType.tenant ? AppColors.blue : (c.party == null ? AppColors.muted : AppColors.navyDark),
+                      bg: AppColors.greySoft),
+                ),
               Text('Tutar ${formatTL(c.amount)} • Son ödeme ${fmtDateShort(c.dueDate)}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
               if (!status.isPaid && status.paid > 0)
                 Text('Ödenen ${formatTL(status.paid)} • Kalan ${formatTL(status.remaining)}', style: const TextStyle(fontSize: 12.5)),
@@ -122,8 +142,35 @@ class ChargeTile extends StatelessWidget {
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Pill(label, color: color),
-            if (onDelete != null)
-              IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.delete_outline, color: AppColors.red, size: 20), onPressed: onDelete),
+            if (managed)
+              PopupMenuButton<String>(
+                tooltip: 'Borç işlemleri',
+                icon: const Icon(Icons.more_horiz, color: AppColors.muted),
+                onSelected: (v) {
+                  switch (v) {
+                    case 'paid':
+                      onMarkPaid?.call();
+                    case 'owner':
+                      onChangeParty?.call(ResidentType.owner);
+                    case 'tenant':
+                      onChangeParty?.call(ResidentType.tenant);
+                    case 'shared':
+                      onChangeParty?.call(null);
+                    case 'delete':
+                      onDelete?.call();
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (onMarkPaid != null && !status.isPaid)
+                    const PopupMenuItem(value: 'paid', child: Text('✓  Ödendi olarak işaretle')),
+                  if (onChangeParty != null) ...[
+                    if (c.party != ResidentType.owner) const PopupMenuItem(value: 'owner', child: Text('Sorumlu: Malik yap')),
+                    if (c.party != ResidentType.tenant) const PopupMenuItem(value: 'tenant', child: Text('Sorumlu: Kiracı yap')),
+                    if (c.party != null) const PopupMenuItem(value: 'shared', child: Text('Sorumlu: Ortak yap')),
+                  ],
+                  if (onDelete != null) const PopupMenuItem(value: 'delete', child: Text('Borcu sil', style: TextStyle(color: AppColors.red))),
+                ],
+              ),
           ]),
         ]),
       ),

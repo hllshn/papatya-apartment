@@ -36,13 +36,44 @@ class UnitDropdown extends ConsumerWidget {
 
 // ======================================================================== Ödeme Al
 
-Future<void> showPaymentSheet(BuildContext context, {String? unitId, int? suggestedAmount}) =>
-    showAppSheet(context, PaymentForm(unitId: unitId, suggestedAmount: suggestedAmount));
+/// Malik / Kiracı / Ortak seçimi (borcun sorumlusu veya ödemeyi yapan taraf)
+class PartySelector extends StatelessWidget {
+  const PartySelector({super.key, required this.value, required this.onChanged, this.label = 'Taraf'});
+  final ResidentType? value;
+  final ValueChanged<ResidentType?> onChanged;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, children: [
+          for (final p in const <ResidentType?>[ResidentType.owner, ResidentType.tenant, null])
+            ChoiceChip(
+              label: Text(partyLabel(p)),
+              avatar: Icon(p == ResidentType.owner ? Icons.key_outlined : (p == ResidentType.tenant ? Icons.home_outlined : Icons.groups_outlined), size: 16),
+              selected: value == p,
+              onSelected: (_) => onChanged(p),
+            ),
+        ]),
+      ]);
+}
+
+/// Dairede bu tarafa ait aktif kişi (ödeyen adını doldurmak için)
+Resident? residentOfParty(List<Resident> all, String unitId, ResidentType? party) {
+  if (party == null) return primaryResident(all, unitId);
+  return all.where((r) => r.unitId == unitId && r.active && r.type == party).firstOrNull;
+}
+
+Future<void> showPaymentSheet(BuildContext context, {String? unitId, int? suggestedAmount, ResidentType? party, bool partyGiven = false, String? note}) =>
+    showAppSheet(context, PaymentForm(unitId: unitId, suggestedAmount: suggestedAmount, party: party, partyGiven: partyGiven, note: note));
 
 class PaymentForm extends ConsumerStatefulWidget {
-  const PaymentForm({super.key, this.unitId, this.suggestedAmount});
+  const PaymentForm({super.key, this.unitId, this.suggestedAmount, this.party, this.partyGiven = false, this.note});
   final String? unitId;
   final int? suggestedAmount;
+  final ResidentType? party;
+  final bool partyGiven; // true → party (null olsa bile = ortak) bilinçli seçildi
+  final String? note;
   @override
   ConsumerState<PaymentForm> createState() => _PaymentFormState();
 }
@@ -52,28 +83,50 @@ class _PaymentFormState extends ConsumerState<PaymentForm> {
   late String? _unitId = widget.unitId;
   late final _amount = TextEditingController(
       text: widget.suggestedAmount != null && widget.suggestedAmount! > 0 ? formatTL(widget.suggestedAmount!, symbol: false) : '');
-  final _note = TextEditingController();
+  late final _note = TextEditingController(text: widget.note ?? '');
   final _payer = TextEditingController();
   DateTime _date = DateTime.now();
   PaymentMethod _method = PaymentMethod.bank;
   List<AttachmentDraft> _files = [];
   bool _busy = false;
+  ResidentType? _party;
 
   @override
   void initState() {
     super.initState();
-    if (_unitId != null) _fillPayer(_unitId!);
+    if (_unitId != null) {
+      _party = widget.partyGiven ? widget.party : _guessParty(_unitId!);
+      _fillPayer(_unitId!);
+    }
   }
 
-  void _fillPayer(String unitId) {
-    final r = primaryResident(ref.read(residentsProvider).value ?? const [], unitId);
-    if (r != null && _payer.text.isEmpty) _payer.text = r.name;
+  /// Borcu olan tek taraf varsa onu seç; yoksa kiracı borçluysa kiracı; yoksa ortak
+  ResidentType? _guessParty(String unitId) {
+    final l = ledgerFor(ref.read(ledgersProvider), unitId);
+    final debtors = l.byParty.entries.where((e) => e.value.hasDebt).map((e) => e.key).toList();
+    if (debtors.length == 1) return debtors.single;
+    if (debtors.contains(ResidentType.tenant)) return ResidentType.tenant;
+    if (debtors.contains(ResidentType.owner)) return ResidentType.owner;
+    return null;
   }
+
+  void _fillPayer(String unitId, {bool force = false}) {
+    final r = residentOfParty(ref.read(residentsProvider).value ?? const [], unitId, _party);
+    if (r != null && (force || _payer.text.isEmpty)) _payer.text = r.name;
+  }
+
+  void _setParty(ResidentType? p) => setState(() {
+        _party = p;
+        if (_unitId == null) return;
+        _fillPayer(_unitId!, force: true);
+        final d = ledgerFor(ref.read(ledgersProvider), _unitId!).party(p).totalDue;
+        if (d > 0) _amount.text = formatTL(d, symbol: false);
+      });
 
   @override
   Widget build(BuildContext context) {
     final ledgers = ref.watch(ledgersProvider);
-    final due = _unitId == null ? null : ledgerFor(ledgers, _unitId!);
+    final due = _unitId == null ? null : ledgerFor(ledgers, _unitId!).party(_party);
     return SheetScaffold(
       title: 'Ödeme Al',
       subtitle: 'Aidat / borç tahsilatı',
@@ -89,17 +142,22 @@ class _PaymentFormState extends ConsumerState<PaymentForm> {
                 _unitId = v;
                 if (v != null) {
                   _payer.clear();
+                  _party = _guessParty(v);
                   _fillPayer(v);
-                  final d = ledgerFor(ref.read(ledgersProvider), v).totalDue;
+                  final d = ledgerFor(ref.read(ledgersProvider), v).party(_party).totalDue;
                   if (d > 0) _amount.text = formatTL(d, symbol: false);
                 }
               }),
             ),
+            if (_unitId != null) ...[
+              const SizedBox(height: 12),
+              PartySelector(value: _party, onChanged: _setParty, label: 'Ödeyen taraf'),
+            ],
             if (due != null && due.totalDue > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Güncel borç: ${formatTL(due.totalDue)}'
+                  '${partyLabel(_party)} borcu: ${formatTL(due.totalDue)}'
                   '${due.interestDue > 0 ? ' (faiz ${formatTL(due.interestDue)} dahil)' : ''}',
                   style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600),
                 ),
@@ -116,6 +174,14 @@ class _PaymentFormState extends ConsumerState<PaymentForm> {
               selected: {_method},
               onSelectionChanged: (v) => setState(() => _method = v.first),
             ),
+            if (_unitId != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Ödeme yalnızca ${partyLabel(_party).toLowerCase()} borçlarına sayılır (en eski borçtan başlayarak).',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ),
             if (_method == PaymentMethod.waiver)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
@@ -154,6 +220,7 @@ class _PaymentFormState extends ConsumerState<PaymentForm> {
         payerName: _payer.text.trim(),
         note: _note.text.trim(),
         attachmentIds: ids,
+        party: _party,
       ));
     }, success: 'Ödeme kaydedildi');
     if (!mounted) return;
@@ -188,6 +255,7 @@ class _ChargeFormState extends ConsumerState<ChargeForm> {
   late DateTime _due = DateTime.now().add(Duration(days: ref.read(settingsValueProvider).paymentTermDays));
   bool _interestFree = false;
   bool _busy = false;
+  ResidentType? _party = ResidentType.owner; // demirbaş / ek ödemeler genelde malikin
 
   @override
   void initState() {
@@ -259,6 +327,19 @@ class _ChargeFormState extends ConsumerState<ChargeForm> {
               const SizedBox(width: 8),
               Expanded(child: DateField(label: 'Son ödeme', value: _due, onChanged: (d) => setState(() => _due = d))),
             ]),
+            const SizedBox(height: 12),
+            PartySelector(value: _party, onChanged: (p) => setState(() => _party = p), label: 'Borçlu'),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                switch (_party) {
+                  ResidentType.owner => 'Kat malikinin borcu olarak yazılır (demirbaş, tadilat, ek ödeme...).',
+                  ResidentType.tenant => 'Kiracının borcu olarak yazılır (aidat, işletme giderleri...).',
+                  null => 'Daire geneli (ortak): malik ve kiracı ikisi de görür.',
+                },
+                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Gecikme faizi uygulanmasın'),
@@ -317,6 +398,7 @@ class _ChargeFormState extends ConsumerState<ChargeForm> {
               issueDate: _issue,
               dueDate: _due,
               interestFree: _interestFree,
+              party: _party,
               createdAt: DateTime.now(),
             ),
         ]), success: '${_selected.length} daireye borç eklendi');

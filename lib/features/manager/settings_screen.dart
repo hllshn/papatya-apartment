@@ -219,6 +219,7 @@ class _MyUnitPickerState extends ConsumerState<_MyUnitPicker> {
                         moveInDate: myRes.moveInDate,
                       ));
                       await repo.assignUserUnit(me.uid, unitId);
+                      await repo.updateUserContact(me.uid, name: me.name, phone: me.phone, residentType: type);
                     } else {
                       await repo.approveUser(user: me, unitId: unitId, type: type);
                     }

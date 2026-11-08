@@ -8,6 +8,8 @@
 ///   (Kat Mülkiyeti Kanunu md. 20 → aylık %5)
 /// * Geç ödenen anaparanın işlemiş faizi ödeme anında "kesinleşir" ve borç olarak kalır.
 /// * `interestFree` işaretli tahakkuklara veya ayarlardan kapatıldığında faiz işlemez.
+/// * Taraflar (malik / kiracı / ortak) ayrı hesaplanır: bir tarafın ödemesi yalnızca
+///   o tarafın borcuna sayılır. Taraf belirtilmemiş eski kayıtlar "ortak" hesaptadır.
 library;
 
 import '../data/models.dart';
@@ -45,6 +47,9 @@ class UnitLedger {
   final int credit; // avans / fazla ödeme
   final DateTime now;
 
+  /// Taraf bazında hesaplar (null anahtarı = ortak). Sadece birleşik daire hesabında dolu.
+  final Map<ResidentType?, UnitLedger> byParty;
+
   const UnitLedger({
     required this.unitId,
     required this.charges,
@@ -54,9 +59,22 @@ class UnitLedger {
     required this.interestDue,
     required this.credit,
     required this.now,
+    this.byParty = const {},
   });
 
   int get totalDue => principalDue + interestDue;
+
+  /// Bir tarafın borç durumu (o tarafa ait hiç kayıt yoksa boş hesap)
+  UnitLedger party(ResidentType? p) => byParty[p] ?? UnitLedger.empty(unitId, now);
+
+  /// Sakinin göreceği hesap: kendi payı + ortak borçlar. Rolü bilinmiyorsa tüm daire.
+  UnitLedger forViewer(ResidentType? viewer) {
+    if (viewer == null || byParty.isEmpty) return this;
+    return _merge(unitId, now, [party(null), party(viewer)]);
+  }
+
+  /// Malik ve kiracının ayrı kaydı var mı (ekranda ayrı kart göstermek için)
+  bool get hasPartySplit => byParty.keys.any((k) => k != null);
   bool get hasDebt => totalDue > 0;
 
   List<ChargeStatus> get openCharges => charges.where((c) => !c.isPaid).toList();
@@ -94,7 +112,52 @@ class UnitLedger {
       );
 }
 
-/// Tek bir dairenin cari hesabını hesaplar.
+UnitLedger _merge(String unitId, DateTime now, List<UnitLedger> parts, [Map<ResidentType?, UnitLedger> byParty = const {}]) {
+  final charges = [for (final p in parts) ...p.charges]..sort((a, b) {
+      final c = a.charge.dueDate.compareTo(b.charge.dueDate);
+      return c != 0 ? c : a.charge.issueDate.compareTo(b.charge.issueDate);
+    });
+  int sum(int Function(UnitLedger) f) => parts.fold(0, (s, p) => s + f(p));
+  return UnitLedger(
+    unitId: unitId,
+    charges: charges,
+    totalCharged: sum((p) => p.totalCharged),
+    totalPaid: sum((p) => p.totalPaid),
+    principalDue: sum((p) => p.principalDue),
+    interestDue: sum((p) => p.interestDue),
+    credit: sum((p) => p.credit),
+    now: now,
+    byParty: byParty,
+  );
+}
+
+/// Dairenin birleşik hesabı: ortak + malik + kiracı hesapları ayrı ayrı hesaplanıp toplanır.
+UnitLedger computeUnitLedger({
+  required String unitId,
+  required List<Charge> charges,
+  required List<Payment> payments,
+  required DateTime now,
+  required bool interestEnabled,
+  required double monthlyRate,
+}) {
+  final byParty = <ResidentType?, UnitLedger>{};
+  for (final p in const <ResidentType?>[null, ResidentType.owner, ResidentType.tenant]) {
+    final c = charges.where((x) => x.unitId == unitId && x.party == p).toList();
+    final pay = payments.where((x) => x.unitId == unitId && x.party == p).toList();
+    if (c.isEmpty && pay.isEmpty) continue;
+    byParty[p] = computeLedger(
+      unitId: unitId,
+      charges: c,
+      payments: pay,
+      now: now,
+      interestEnabled: interestEnabled,
+      monthlyRate: monthlyRate,
+    );
+  }
+  return _merge(unitId, now, byParty.values.toList(), byParty);
+}
+
+/// Tek bir hesabın (tek taraf) cari hesabını hesaplar.
 UnitLedger computeLedger({
   required String unitId,
   required List<Charge> charges,
@@ -209,11 +272,15 @@ class _Event {
 }
 
 /// Bir dönem için aidat tahakkuklarını üretir (zaten var olanları atlar).
+///
+/// [payerByUnit]: aidatın sorumlusu (genelde kiracı varsa kiracı, yoksa malik).
+/// Verilmeyen daireler için aidat "ortak" yazılır.
 List<Charge> buildDuesCharges({
   required String period,
   required List<Unit> units,
   required AppSettings settings,
   required Set<String> existingChargeIds,
+  Map<String, ResidentType> payerByUnit = const {},
 }) {
   final issue = periodStart(period);
   final due = issue.add(Duration(days: settings.paymentTermDays));
@@ -229,7 +296,21 @@ List<Charge> buildDuesCharges({
           amount: u.duesAmount(settings),
           issueDate: issue,
           dueDate: due,
+          party: payerByUnit[u.id],
           createdAt: DateTime.now(),
         ),
   ];
+}
+
+/// Aidatın varsayılan sorumlusu: dairede aktif kiracı varsa kiracı, yoksa malik.
+Map<String, ResidentType> duesPayers(List<Resident> residents) {
+  final out = <String, ResidentType>{};
+  for (final r in residents.where((r) => r.active)) {
+    if (r.type == ResidentType.tenant) {
+      out[r.unitId] = ResidentType.tenant;
+    } else {
+      out.putIfAbsent(r.unitId, () => ResidentType.owner);
+    }
+  }
+  return out;
 }
