@@ -41,7 +41,7 @@ class _Splash extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Scaffold(
         backgroundColor: AppColors.navy,
-        body: Center(child: Text('🌼', style: TextStyle(fontSize: 72))),
+        body: Center(child: Image(image: AssetImage('assets/brand/app_logo.png'), width: 140)),
       );
 }
 
@@ -69,13 +69,7 @@ class _Brand extends StatelessWidget {
   const _Brand();
   @override
   Widget build(BuildContext context) => Column(children: [
-        Container(
-          width: 96,
-          height: 96,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28)),
-          alignment: Alignment.center,
-          child: const Text('🌼', style: TextStyle(fontSize: 56)),
-        ),
+        const Image(image: AssetImage('assets/brand/app_logo.png'), width: 150, height: 150),
         const SizedBox(height: 16),
         const Text('Papatya Apartmanı', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),

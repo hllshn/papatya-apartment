@@ -702,6 +702,8 @@ class AppSettings {
   final double monthlyInterestRate; // 0.05 = aylık %5 (KMK md.20)
   final bool autoDues; // her ay aidatları otomatik oluştur
   final bool autoReminders; // sunucudan otomatik borç hatırlatma bildirimi
+  final String welcomeTemplate; // boş → varsayılan metin
+  final String farewellTemplate; // boş → varsayılan metin
   final String managerName;
   final String managerPhone;
   final String? lastAutoDuesPeriod; // otomatik aidatın en son üretildiği dönem (silinen aidat tekrar üretilmesin)
@@ -718,6 +720,8 @@ class AppSettings {
     this.monthlyInterestRate = 0.05,
     this.autoDues = true,
     this.autoReminders = true,
+    this.welcomeTemplate = '',
+    this.farewellTemplate = '',
     this.managerName = 'Yönetici',
     this.managerPhone = '',
     this.lastAutoDuesPeriod,
@@ -748,6 +752,8 @@ class AppSettings {
       monthlyInterestRate: (m['monthlyInterestRate'] as num?)?.toDouble() ?? d.monthlyInterestRate,
       autoDues: m['autoDues'] ?? d.autoDues,
       autoReminders: m['autoReminders'] ?? d.autoReminders,
+      welcomeTemplate: m['welcomeTemplate'] ?? '',
+      farewellTemplate: m['farewellTemplate'] ?? '',
       managerName: m['managerName'] ?? d.managerName,
       managerPhone: m['managerPhone'] ?? d.managerPhone,
       lastAutoDuesPeriod: m['lastAutoDuesPeriod'],
@@ -766,6 +772,8 @@ class AppSettings {
         'monthlyInterestRate': monthlyInterestRate,
         'autoDues': autoDues,
         'autoReminders': autoReminders,
+        'welcomeTemplate': welcomeTemplate,
+        'farewellTemplate': farewellTemplate,
         'managerName': managerName,
         'managerPhone': managerPhone,
         'lastAutoDuesPeriod': lastAutoDuesPeriod,
@@ -781,6 +789,8 @@ class AppSettings {
     double? monthlyInterestRate,
     bool? autoDues,
     bool? autoReminders,
+    String? welcomeTemplate,
+    String? farewellTemplate,
     String? managerName,
     String? managerPhone,
     String? lastAutoDuesPeriod,
@@ -797,6 +807,8 @@ class AppSettings {
         monthlyInterestRate: monthlyInterestRate ?? this.monthlyInterestRate,
         autoDues: autoDues ?? this.autoDues,
         autoReminders: autoReminders ?? this.autoReminders,
+        welcomeTemplate: welcomeTemplate ?? this.welcomeTemplate,
+        farewellTemplate: farewellTemplate ?? this.farewellTemplate,
         managerName: managerName ?? this.managerName,
         managerPhone: managerPhone ?? this.managerPhone,
         lastAutoDuesPeriod: lastAutoDuesPeriod ?? this.lastAutoDuesPeriod,

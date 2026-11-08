@@ -95,11 +95,35 @@ const emergencyTemplates = [
   MessageTemplate('Asansör Arızası', '⚠️ Asansör arızalanmıştır. Servis çağrıldı, lütfen merdivenleri kullanınız.'),
 ];
 
+/// Hoş geldin / veda şablonlarında kullanılabilecek alanlar
+const templateFields = {
+  '{ad}': 'Komşunun adı',
+  '{daire}': 'Daire no',
+  '{apartman}': 'Apartman adı',
+  '{iban}': 'IBAN',
+  '{alici}': 'Hesap adı (alıcı)',
+  '{banka}': 'Banka',
+  '{yonetici}': 'Yönetici adı',
+};
+
+const defaultWelcomeTemplate = '🌼 Aramıza hoş geldiniz {ad}! {apartman} Daire {daire}\'e taşınan komşumuza mutluluklar dileriz.\n\n'
+    'Aidat ödemeleri için:\n🏦 {banka}\nAlıcı: {alici}\nIBAN: {iban}\n\n'
+    'Her türlü konuda yönetimle iletişime geçebilirsiniz.\n{yonetici}';
+
+const defaultFarewellTemplate = '👋 Daire {daire}\'den ayrılan komşumuz {ad}\'a yeni evinde mutluluklar dileriz. '
+    'Bizimle olduğunuz için teşekkür ederiz.\n{apartman} Yönetimi';
+
+String fillTemplate(String template, AppSettings s, String name, int unitNo) => template
+    .replaceAll('{ad}', name.trim().isEmpty ? 'komşumuz' : name.trim())
+    .replaceAll('{daire}', '$unitNo')
+    .replaceAll('{apartman}', s.buildingName)
+    .replaceAll('{iban}', s.ibanGrouped)
+    .replaceAll('{alici}', s.accountName)
+    .replaceAll('{banka}', s.bankName)
+    .replaceAll('{yonetici}', s.managerName);
+
 String welcomeText(AppSettings s, String name, int unitNo) =>
-    '🌼 Aramıza hoş geldiniz ${name.isEmpty ? '' : '$name '}! ${s.buildingName} Daire $unitNo\'a taşınan komşumuza mutluluklar dileriz.\n\n'
-    'Aidat ödemeleri için:\n${ibanBlock(s)}\n\n'
-    'Her türlü konuda yönetimle iletişime geçebilirsiniz.';
+    fillTemplate(s.welcomeTemplate.trim().isEmpty ? defaultWelcomeTemplate : s.welcomeTemplate, s, name, unitNo);
 
 String farewellText(AppSettings s, String name, int unitNo) =>
-    '👋 Daire $unitNo\'dan ayrılan komşumuz ${name.isEmpty ? '' : '$name\'a '}yeni evinde mutluluklar dileriz. '
-    'Bizimle olduğunuz için teşekkür ederiz.';
+    fillTemplate(s.farewellTemplate.trim().isEmpty ? defaultFarewellTemplate : s.farewellTemplate, s, name, unitNo);

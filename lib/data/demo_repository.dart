@@ -125,6 +125,37 @@ class DemoRepository implements Repository {
     _tasks.put(TodoTask(id: 't2', title: 'Bina sundurma yapılacak', done: true, createdAt: _now));
     _notices.put(PaymentNotice(id: 'n1', unitId: 'd11', uid: 'x', senderName: 'Hatice Polat', amount: 350000,
         date: _now.subtract(const Duration(days: 1)), note: 'Ekim aidatı', createdAt: _now));
+    _seedReceipts();
+  }
+
+  static final _samplePng = Uint8List.fromList(const [
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01,
+    0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41,
+    0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  ]);
+
+  String _demoAttachment(String name, {String? unitId, String mime = 'image/png', DateTime? at}) {
+    final id = 'att_${_attachments.length + 1}';
+    _attachments[id] = (
+      Attachment(id: id, name: name, mime: mime, size: _samplePng.length, chunkCount: 1, unitId: unitId, createdAt: at ?? _now),
+      _samplePng,
+    );
+    return id;
+  }
+
+  void _seedReceipts() {
+    final e3 = _expenses.items['e3']!;
+    _expenses.put(Expense.fromMap(e3.id, {...e3.toMap(), 'attachmentIds': [_demoAttachment('asansor-bakim-faturasi.png', at: e3.date)]}));
+    final e6 = _expenses.items['e6']!;
+    _expenses.put(Expense.fromMap(e6.id, {
+      ...e6.toMap(),
+      'attachmentIds': [_demoAttachment('sundurma-fatura.pdf', mime: 'application/pdf', at: e6.date), _demoAttachment('sundurma-foto.png', at: e6.date)],
+    }));
+    final pay = _payments.items.values.where((p) => p.unitId == 'd05').first;
+    _payments.put(Payment.fromMap(pay.id, {...pay.toMap(), 'note': 'Havale dekontu', 'attachmentIds': [_demoAttachment('dekont-d5.png', unitId: 'd05', at: pay.date)]}));
+    final n1 = _notices.items['n1']!;
+    _notices.put(PaymentNotice.fromMap(n1.id, {...n1.toMap(), 'attachmentIds': [_demoAttachment('ekim-aidat-dekont.png', unitId: 'd11')]}));
   }
 
   _Store<Vote> _votesFor(String pollId) => _votes.putIfAbsent(pollId, () => _Store<Vote>((e) => e.unitId));

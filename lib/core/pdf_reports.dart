@@ -66,6 +66,7 @@ MonthSummary monthSummary(ReportData d, DateTime month) {
 }
 
 Future<pw.ThemeData> _theme() async {
+  await _loadLogo();
   final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
   return pw.ThemeData.withFont(base: regular, bold: bold);
@@ -75,15 +76,21 @@ const _navy = PdfColor.fromInt(0xFF4A5D7E);
 const _green = PdfColor.fromInt(0xFF2E9D47);
 const _red = PdfColor.fromInt(0xFFE53935);
 
+pw.MemoryImage? _logo;
+
+Future<pw.MemoryImage> _loadLogo() async =>
+    _logo ??= pw.MemoryImage((await rootBundle.load('assets/brand/app_logo.png')).buffer.asUint8List());
+
 pw.Widget _header(AppSettings s, String title, String subtitle) => pw.Container(
       padding: const pw.EdgeInsets.all(16),
       decoration: pw.BoxDecoration(color: _navy, borderRadius: pw.BorderRadius.circular(8)),
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        if (_logo != null) pw.Padding(padding: const pw.EdgeInsets.only(right: 12), child: pw.Image(_logo!, width: 46, height: 46)),
+        pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Text(s.buildingName, style: pw.TextStyle(color: PdfColors.white, fontSize: 18, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 2),
           pw.Text(title, style: const pw.TextStyle(color: PdfColors.white, fontSize: 12)),
-        ]),
+        ])),
         pw.Text(subtitle, style: pw.TextStyle(color: PdfColors.white, fontSize: 14, fontWeight: pw.FontWeight.bold)),
       ]),
     );
@@ -249,6 +256,57 @@ Future<Uint8List> buildYearlyPdf(ReportData d, int year) async {
           ],
           align: {2: pw.Alignment.centerRight, 3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight},
         ),
+    ],
+  ));
+  return doc.save();
+}
+
+/// Dekont dökümü satırı
+class ReceiptRow {
+  final DateTime date;
+  final String type, title, who, fileName;
+  final int? unitNo, amount;
+  final DateTime? uploadedAt;
+  const ReceiptRow({
+    required this.date,
+    required this.type,
+    required this.title,
+    required this.who,
+    required this.fileName,
+    this.unitNo,
+    this.amount,
+    this.uploadedAt,
+  });
+}
+
+Future<Uint8List> buildReceiptsPdf(AppSettings s, List<ReceiptRow> rows, String period, {required int total}) async {
+  final doc = pw.Document(theme: await _theme());
+  doc.addPage(pw.MultiPage(
+    pageFormat: PdfPageFormat.a4.landscape,
+    margin: const pw.EdgeInsets.all(24),
+    footer: (c) => _footer(c, s),
+    build: (c) => [
+      _header(s, 'Dekont Dökümü', period),
+      pw.SizedBox(height: 10),
+      pw.Text('${rows.length} belge · toplam ${formatTL(total)}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 8),
+      _table(
+        ['Tarih', 'Tür', 'Açıklama', 'Kişi', 'Daire', 'Tutar', 'Dosya', 'Yüklenme'],
+        [
+          for (final r in rows)
+            [
+              fmtDateShort(r.date),
+              r.type,
+              r.title,
+              r.who,
+              r.unitNo == null ? '-' : '${r.unitNo}',
+              r.amount == null ? '-' : formatTL(r.amount!),
+              r.fileName,
+              r.uploadedAt == null ? '-' : fmtDateTime(r.uploadedAt!),
+            ],
+        ],
+        align: {4: pw.Alignment.center, 5: pw.Alignment.centerRight},
+      ),
     ],
   ));
   return doc.save();

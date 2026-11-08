@@ -387,12 +387,115 @@ class _WelcomeSheetState extends ConsumerState<WelcomeSheet> {
           decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(14)),
           child: Text(text),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            icon: const Icon(Icons.edit_note),
+            label: Text(_welcome ? 'Hoş geldin metnini düzenle' : 'Veda metnini düzenle'),
+            onPressed: () => showAppSheet(context, TemplateEditorSheet(welcome: _welcome)),
+          ),
+        ),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: AppColors.green),
           icon: const Icon(Icons.share),
           label: const Text('WhatsApp Grubunda Paylaş'),
           onPressed: () => shareToWhatsApp(context, text),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.campaign_outlined),
+          label: const Text('Uygulamada Duyuru Olarak Yayınla'),
+          onPressed: () async {
+            final repo = ref.read(repositoryProvider);
+            await guarded(
+              context,
+              () => repo.saveAnnouncement(Announcement(
+                id: repo.newId('announcements'),
+                title: _welcome ? 'Aramıza Hoş Geldiniz' : 'Güle Güle Komşumuz',
+                body: text,
+                createdAt: DateTime.now(),
+              )),
+              success: 'Duyuru yayınlandı',
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Hoş geldin / veda şablonu düzenleyici — ayarlara kaydedilir, tüm yöneticiler için geçerlidir.
+class TemplateEditorSheet extends ConsumerStatefulWidget {
+  const TemplateEditorSheet({super.key, required this.welcome});
+  final bool welcome;
+  @override
+  ConsumerState<TemplateEditorSheet> createState() => _TemplateEditorSheetState();
+}
+
+class _TemplateEditorSheetState extends ConsumerState<TemplateEditorSheet> {
+  late final _c = TextEditingController(text: () {
+    final s = ref.read(settingsValueProvider);
+    final t = widget.welcome ? s.welcomeTemplate : s.farewellTemplate;
+    return t.trim().isEmpty ? (widget.welcome ? defaultWelcomeTemplate : defaultFarewellTemplate) : t;
+  }());
+
+  void _insert(String field) {
+    final sel = _c.selection;
+    final start = sel.isValid ? sel.start : _c.text.length;
+    final end = sel.isValid ? sel.end : _c.text.length;
+    _c.text = _c.text.replaceRange(start, end, field);
+    _c.selection = TextSelection.collapsed(offset: start + field.length);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(settingsValueProvider);
+    return SheetScaffold(
+      title: widget.welcome ? 'Hoş Geldin Metni' : 'Veda Metni',
+      subtitle: 'Süslü parantezli alanlar paylaşırken otomatik doldurulur',
+      icon: Icons.edit_note,
+      iconColor: AppColors.green,
+      children: [
+        TextField(
+          controller: _c,
+          minLines: 6,
+          maxLines: 14,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'Metin', alignLabelWithHint: true),
+        ),
+        const SizedBox(height: 8),
+        const Text('Alan ekle (imlecin olduğu yere):', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final e in templateFields.entries)
+            ActionChip(label: Text('${e.key}  ${e.value}', style: const TextStyle(fontSize: 12)), onPressed: () => _insert(e.key)),
+        ]),
+        const SizedBox(height: 12),
+        const Text('Önizleme', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(14)),
+          child: Text(fillTemplate(_c.text, s, 'Ayşe Yılmaz', 7)),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          icon: const Icon(Icons.save),
+          label: const Text('Kaydet'),
+          onPressed: () async {
+            final repo = ref.read(repositoryProvider);
+            final updated = widget.welcome ? s.copyWith(welcomeTemplate: _c.text) : s.copyWith(farewellTemplate: _c.text);
+            final ok = await guarded(context, () => repo.saveSettings(updated), success: 'Metin kaydedildi');
+            if (ok && context.mounted) Navigator.pop(context);
+          },
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          icon: const Icon(Icons.restore),
+          label: const Text('Varsayılan metne dön'),
+          onPressed: () => setState(() => _c.text = widget.welcome ? defaultWelcomeTemplate : defaultFarewellTemplate),
         ),
       ],
     );

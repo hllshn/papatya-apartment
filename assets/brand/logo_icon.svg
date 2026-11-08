@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5A6E92"/><stop offset="1" stop-color="#34435E"/></linearGradient>
+  <radialGradient id="yel" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#FFD45C"/><stop offset="1" stop-color="#F5A623"/></radialGradient>
+</defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(0.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(22.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(45.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(67.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(90.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(112.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(135.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(157.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(180.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(202.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(225.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(247.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(270.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(292.50 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(315.00 512.0 512.0)"/><ellipse cx="512.0" cy="307.0" rx="59.4" ry="205.0" fill="#FFFFFF" transform="rotate(337.50 512.0 512.0)"/>
+  <circle cx="512" cy="516.1" r="193.7" fill="#000" opacity="0.12"/>
+  <circle cx="512" cy="512" r="184.5" fill="url(#yel)"/>
+  <rect x="421.6" y="387.3" width="180.8" height="239.8" rx="11.1" fill="#34435E"/>
+  <rect x="408.7" y="372.5" width="206.6" height="22.1" rx="9.2" fill="#34435E"/>
+  <rect x="445.7" y="406.5" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="524.1" y="406.5" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="445.7" y="446.0" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="524.1" y="446.0" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="445.7" y="485.6" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="524.1" y="485.6" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="445.7" y="525.2" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="524.1" y="525.2" width="54.2" height="27.6" rx="6.5" fill="#FFD45C"/>
+  <rect x="486.7" y="586.4" width="50.6" height="40.8" rx="10.1" fill="#F5A623"/>
+</svg>

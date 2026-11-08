@@ -10,6 +10,7 @@ import 'forms.dart';
 import 'inbox_screen.dart';
 import 'manager_shell.dart';
 import 'polls_admin_screen.dart';
+import 'receipts_screen.dart';
 import 'sheets.dart';
 
 class AssistantScreen extends ConsumerWidget {
@@ -32,6 +33,7 @@ class AssistantScreen extends ConsumerWidget {
       _Action(Icons.bar_chart, 'Yıl Sonu\nÖzet', AppColors.navyDark, () => showSummarySheet(context, yearly: true)),
       _Action(Icons.warning_rounded, 'Acil\nDurum', AppColors.red, () => showEmergencySheet(context)),
       _Action(Icons.handshake, 'Hoşgeldin\n& Veda', AppColors.green, () => showWelcomeSheet(context)),
+      _Action(Icons.folder_copy, 'Dekont\nArşivi', AppColors.navy, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReceiptsScreen()))),
       _Action(Icons.fact_check, 'Onaylar', AppColors.teal, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InboxScreen()))),
     ];
 

@@ -114,6 +114,24 @@ void main() {
     await shot(t, '16_sakin_duyurular');
   }, skip: !_enabled);
 
+  testWidgets('dekont arşivi + şablon', (t) async {
+    await boot(t, DemoRepository.managerUid);
+    await nav(t, 'Asistan');
+    await shot(t, '18_asistan_yeni');
+    await t.tap(find.text('Dekont\nArşivi'));
+    await shot(t, '19_dekont_arsivi');
+    await t.longPress(find.textContaining('Asansör aylık bakım'));
+    await shot(t, '20_dekont_secim');
+    await t.tap(find.byIcon(Icons.close));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hoşgeldin\n& Veda'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hoş geldin metnini düzenle'));
+    await shot(t, '21_sablon_duzenle');
+  }, skip: !_enabled);
+
   testWidgets('onay bekleyen', (t) async {
     await boot(t, DemoRepository.pendingUid);
     await shot(t, '17_onay_bekliyor');

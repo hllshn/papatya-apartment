@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5A6E92"/><stop offset="1" stop-color="#34435E"/></linearGradient>
+  <radialGradient id="yel" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#FFD45C"/><stop offset="1" stop-color="#F5A623"/></radialGradient>
+</defs>
+  <rect width="1600" height="520" rx="40" fill="url(#bg)"/>
+  <ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(0.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(22.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(45.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(67.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(90.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(112.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(135.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(157.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(180.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(202.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(225.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(247.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(270.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(292.50 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(315.00 260.0 260.0)"/><ellipse cx="260.0" cy="147.5" rx="32.6" ry="112.5" fill="#FFFFFF" transform="rotate(337.50 260.0 260.0)"/>
+  <circle cx="260" cy="262.2" r="106.3" fill="#000" opacity="0.12"/>
+  <circle cx="260" cy="260" r="101.2" fill="url(#yel)"/>
+  <rect x="210.4" y="191.6" width="99.2" height="131.6" rx="6.1" fill="#34435E"/>
+  <rect x="203.3" y="183.5" width="113.4" height="12.2" rx="5.1" fill="#34435E"/>
+  <rect x="223.6" y="202.1" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="266.6" y="202.1" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="223.6" y="223.8" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="266.6" y="223.8" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="223.6" y="245.5" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="266.6" y="245.5" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="223.6" y="267.2" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="266.6" y="267.2" width="29.8" height="15.1" rx="3.6" fill="#FFD45C"/>
+  <rect x="246.1" y="300.8" width="27.8" height="22.4" rx="5.6" fill="#F5A623"/>
+  <text x="540" y="250" font-family="Noto Sans, Helvetica, Arial, sans-serif" font-size="150" font-weight="700" fill="#FFFFFF">Papatya</text>
+  <text x="545" y="380" font-family="Noto Sans, Helvetica, Arial, sans-serif" font-size="92" fill="#DCE3EE" letter-spacing="6">APARTMANI</text>
+</svg>
