@@ -1,0 +1,105 @@
+/// WhatsApp / paylaşım metinleri ve duyuru şablonları
+library;
+
+import '../data/models.dart';
+import 'dates.dart';
+import 'ledger.dart';
+import 'money.dart';
+
+String ibanBlock(AppSettings s) => '🏦 *${s.bankName}*\n'
+    'Alıcı: ${s.accountName}\n'
+    'IBAN: ${s.ibanGrouped}';
+
+/// Kişiye özel borç hatırlatma mesajı
+String debtReminderText({
+  required AppSettings s,
+  required Unit unit,
+  required String name,
+  required UnitLedger ledger,
+}) {
+  final b = StringBuffer()
+    ..writeln('Merhaba ${name.isEmpty ? 'Sayın Sakinimiz' : name},')
+    ..writeln()
+    ..writeln('${s.buildingName} *Daire ${unit.no}* için güncel borç bilginiz:');
+  for (final c in ledger.openCharges) {
+    final late = c.overdueDays(ledger.now);
+    b.writeln('• ${c.charge.title}: ${formatTLText(c.remaining)}${late > 0 ? ' ($late gün gecikmeli)' : ''}');
+  }
+  if (ledger.interestDue > 0) {
+    b.writeln('• Gecikme tazminatı: ${formatTLText(ledger.interestDue)}');
+  }
+  b
+    ..writeln()
+    ..writeln('*Toplam: ${formatTLText(ledger.totalDue)}*')
+    ..writeln()
+    ..writeln(ibanBlock(s))
+    ..writeln('Açıklama: Daire ${unit.no} aidat')
+    ..writeln()
+    ..writeln('Ödemenizi yaptıysanız bu mesajı dikkate almayınız. Teşekkürler 🌼');
+  return b.toString();
+}
+
+/// Aylık aidat durum raporu (grup paylaşımı)
+String monthlyDuesReportText({
+  required AppSettings s,
+  required String period,
+  required List<Unit> units,
+  required Map<String, UnitLedger> ledgers,
+  required String Function(String unitId) nameOf,
+}) {
+  final paid = <String>[];
+  final unpaid = <String>[];
+  for (final u in units) {
+    final st = ledgers[u.id]?.statusForPeriod(period);
+    if (st == null) continue;
+    final name = nameOf(u.id);
+    if (st.isPaid) {
+      paid.add('- Daire ${u.no}${name.isEmpty ? '' : ' ($name)'}');
+    } else {
+      unpaid.add('- Daire ${u.no}${name.isEmpty ? '' : ' ($name)'} [Bakiye: ${formatTLText(st.remaining)}]');
+    }
+  }
+  return '📢 *${periodLabel(period)} Aidat Durum Raporu*\n\n'
+      '✅ *ÖDEYENLER (${paid.length}):*\n${paid.join('\n')}\n\n'
+      '❌ *ÖDEMEYENLER (${unpaid.length}):*\n${unpaid.isEmpty ? '- Yok 🎉' : unpaid.join('\n')}\n\n'
+      '${ibanBlock(s)}';
+}
+
+class MessageTemplate {
+  final String title;
+  final String body;
+  const MessageTemplate(this.title, this.body);
+}
+
+const announcementTemplates = [
+  MessageTemplate('Su Kesintisi', '🚰 Bugün bölgemizde planlı su kesintisi yapılacaktır. Lütfen gerekli tedbirleri alınız.'),
+  MessageTemplate('Elektrik Kesintisi', '⚡ Bugün bölgemizde planlı elektrik kesintisi yapılacaktır. Asansörü kullanırken dikkatli olunuz.'),
+  MessageTemplate('İnternet Kesintisi', '🌐 Bina altyapı çalışması nedeniyle kısa süreli internet kesintisi yaşanabilir.'),
+  MessageTemplate('Asansör Bakımı', '🛗 Bugün asansörümüzün periyodik aylık bakımı yapılacağı için kısa süreliğine kapalı olacaktır.'),
+  MessageTemplate('Temizlik Günü', '🧹 Yarın apartmanımızda genel temizlik yapılacaktır. Lütfen kapı önlerine eşya ve çöp bırakmayınız.'),
+  MessageTemplate('Aidat Hatırlatma', '💰 Bu ayın aidat ödemelerini son ödeme tarihine kadar apartman hesabına yatırmanızı rica ederiz.'),
+  MessageTemplate('Kendi Şablonum', ''),
+];
+
+String meetingInviteText(AppSettings s, DateTime when, String place, String agenda) =>
+    '👥 *${s.buildingName} Kat Malikleri Toplantısı*\n\n'
+    '📅 Tarih: ${fmtDateTime(when)}\n'
+    '📍 Yer: $place\n\n'
+    '*Gündem:*\n$agenda\n\n'
+    'Katılımınız önemlidir. Katılamayacak malikler vekâletname ile temsil edilebilir.';
+
+const emergencyTemplates = [
+  MessageTemplate('Su Baskını', '🚨 ACİL: Binada su kaçağı/baskın tespit edildi. Lütfen ana vanayı kontrol ediniz ve yöneticiyle iletişime geçiniz.'),
+  MessageTemplate('Gaz Kokusu', '🚨 ACİL: Binada gaz kokusu var! Elektrik düğmelerine dokunmayın, pencereleri açın ve 187 Doğalgaz Acil\'i arayın.'),
+  MessageTemplate('Yangın', '🔥 ACİL: Binada yangın! Asansörü kullanmadan binayı terk edin. İtfaiye: 112'),
+  MessageTemplate('Asansör Arızası', '⚠️ Asansör arızalanmıştır. Servis çağrıldı, lütfen merdivenleri kullanınız.'),
+];
+
+String welcomeText(AppSettings s, String name, int unitNo) =>
+    '🌼 Aramıza hoş geldiniz ${name.isEmpty ? '' : '$name '}! ${s.buildingName} Daire $unitNo\'a taşınan komşumuza mutluluklar dileriz.\n\n'
+    'Aidat ödemeleri için:\n${ibanBlock(s)}\n\n'
+    'Her türlü konuda yönetimle iletişime geçebilirsiniz.';
+
+String farewellText(AppSettings s, String name, int unitNo) =>
+    '👋 Daire $unitNo\'dan ayrılan komşumuz ${name.isEmpty ? '' : '$name\'a '}yeni evinde mutluluklar dileriz. '
+    'Bizimle olduğunuz için teşekkür ederiz.';
