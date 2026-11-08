@@ -12,7 +12,7 @@ on:
       mode:
         description: 'Çalışma modu'
         type: choice
-        options: [normal, dry-run]
+        options: [normal, dry-run, test]
         default: normal
 
 concurrency:
@@ -44,6 +44,8 @@ jobs:
         run: |
           if [ "${{ github.event.inputs.mode }}" = "dry-run" ]; then
             dart run tool/send_reminders.dart --dry-run
+          elif [ "${{ github.event.inputs.mode }}" = "test" ]; then
+            dart run tool/send_reminders.dart --test
           else
             dart run tool/send_reminders.dart
           fi

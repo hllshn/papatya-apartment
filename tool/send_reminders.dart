@@ -5,6 +5,7 @@
 //   dart run tool/send_reminders.dart --dry-run            # hiçbir şey yazmaz/göndermez, planı yazdırır
 //   dart run tool/send_reminders.dart --skip-fcm           # günlüğe yazar, push göndermez (test)
 //   dart run tool/send_reminders.dart --now=2026-11-01     # tarih simülasyonu (test)
+//   dart run tool/send_reminders.dart --test               # sadece yöneticilere test bildirimi
 //   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 dart run tool/send_reminders.dart --skip-fcm   # emülatör
 //
 // Borç hesabı uygulamanın kendi motoruyla (lib/core/ledger.dart) yapılır.
@@ -31,6 +32,7 @@ DateTime trTime(DateTime t) {
 }
 
 Future<void> main(List<String> args) async {
+  final testMode = args.contains('--test');
   final dryRun = args.contains('--dry-run');
   final skipFcm = dryRun || args.contains('--skip-fcm');
   final nowArg = args.where((a) => a.startsWith('--now=')).map((a) => a.substring(6)).firstOrNull;
@@ -55,19 +57,37 @@ Future<void> main(List<String> args) async {
     ];
     final sent = (await store.list('reminderLog')).map((d) => d.id).toSet();
 
-    final plans = planReminders(
-      settings: settings,
-      enabled: enabled == true,
-      units: units,
-      users: users,
-      charges: charges,
-      payments: payments,
-      now: now,
-      alreadySent: sent,
-    );
+    final plans = testMode
+        ? [
+            ReminderPlan(
+              key: 'test',
+              kind: ReminderKind.managerSummary,
+              unitId: null,
+              title: 'Papatya Apartmanı — test bildirimi',
+              body:
+                  'Otomatik borç hatırlatma sistemi çalışıyor ✅ (${now.day}.${now.month}.${now.year} '
+                  '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')})',
+              recipients: [
+                for (final u in users)
+                  if (u.user.isManager) ReminderRecipient(u.user.uid, u.tokens),
+              ],
+            ),
+          ]
+        : planReminders(
+            settings: settings,
+            enabled: enabled == true,
+            units: units,
+            users: users,
+            charges: charges,
+            payments: payments,
+            now: now,
+            alreadySent: sent,
+          );
 
-    print('Tarih: $now | daire: ${units.length} | kullanıcı: ${users.length} | '
-        'otomatik hatırlatma: ${enabled == true ? 'açık' : 'kapalı'} | plan: ${plans.length}');
+    print(
+      'Tarih: $now | daire: ${units.length} | kullanıcı: ${users.length} | '
+      'otomatik hatırlatma: ${enabled == true ? 'açık' : 'kapalı'} | plan: ${plans.length}',
+    );
 
     var delivered = 0, failed = 0;
     final deadTokens = <String, Set<String>>{}; // uid → geçersiz token'lar
@@ -90,6 +110,7 @@ Future<void> main(List<String> args) async {
         }
       }
       delivered += ok;
+      if (testMode) continue; // test bildirimi günlüğe yazılmaz
       await store.set('reminderLog/${p.key}', {
         'kind': p.kind.name,
         'unitId': p.unitId,
@@ -109,13 +130,15 @@ Future<void> main(List<String> args) async {
       print('  ${e.key}: ${e.value.length} geçersiz cihaz adresi temizlendi');
     }
 
-    print(jsonEncode({
-      'plans': plans.map((p) => p.toJson()).toList(),
-      'delivered': delivered,
-      'failed': failed,
-      'dryRun': dryRun,
-      'skipFcm': skipFcm,
-    }));
+    print(
+      jsonEncode({
+        'plans': plans.map((p) => p.toJson()).toList(),
+        'delivered': delivered,
+        'failed': failed,
+        'dryRun': dryRun,
+        'skipFcm': skipFcm,
+      }),
+    );
   } finally {
     store.close();
   }
@@ -165,10 +188,7 @@ class _Firestore {
     final out = <_Doc>[];
     String? token;
     do {
-      final uri = Uri.parse('$_base/$collection').replace(queryParameters: {
-        'pageSize': '300',
-        'pageToken': ?token,
-      });
+      final uri = Uri.parse('$_base/$collection').replace(queryParameters: {'pageSize': '300', 'pageToken': ?token});
       final r = await _client.get(uri);
       _check(r, 'liste $collection');
       final body = jsonDecode(r.body) as Map<String, dynamic>;
@@ -182,16 +202,23 @@ class _Firestore {
   }
 
   Future<void> set(String path, Map<String, dynamic> data) async {
-    final r = await _client.patch(Uri.parse('$_base/$path'),
-        headers: {'content-type': 'application/json'}, body: jsonEncode({'fields': _encodeFields(data)}));
+    final r = await _client.patch(
+      Uri.parse('$_base/$path'),
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode({'fields': _encodeFields(data)}),
+    );
     _check(r, 'yazma $path');
   }
 
   Future<void> patchField(String path, String field, Object? value) async {
     final uri = Uri.parse('$_base/$path').replace(queryParameters: {'updateMask.fieldPaths': field});
-    final r = await _client.patch(uri,
-        headers: {'content-type': 'application/json'},
-        body: jsonEncode({'fields': _encodeFields({field: value})}));
+    final r = await _client.patch(
+      uri,
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode({
+        'fields': _encodeFields({field: value}),
+      }),
+    );
     _check(r, 'güncelleme $path');
   }
 
@@ -215,7 +242,8 @@ class _Firestore {
       }),
     );
     if (r.statusCode == 200) return _PushResult.ok;
-    final dead = r.statusCode == 404 || r.body.contains('UNREGISTERED') || r.body.contains('registration-token-not-registered');
+    final dead =
+        r.statusCode == 404 || r.body.contains('UNREGISTERED') || r.body.contains('registration-token-not-registered');
     stderr.writeln('  push hatası (${r.statusCode}): ${r.body.length > 200 ? r.body.substring(0, 200) : r.body}');
     return dead ? _PushResult.deadToken : _PushResult.error;
   }
@@ -242,8 +270,9 @@ class _EmulatorClient extends http.BaseClient {
 
 // ---------------------------------------------------------------- değer dönüşümü
 
-Map<String, dynamic> _decodeFields(dynamic fields) =>
-    {for (final e in ((fields as Map?) ?? const {}).entries) e.key as String: _decodeValue(e.value)};
+Map<String, dynamic> _decodeFields(dynamic fields) => {
+  for (final e in ((fields as Map?) ?? const {}).entries) e.key as String: _decodeValue(e.value),
+};
 
 dynamic _decodeValue(dynamic v) {
   final m = v as Map<String, dynamic>;
@@ -254,25 +283,31 @@ dynamic _decodeValue(dynamic v) {
   if (m.containsKey('booleanValue')) return m['booleanValue'];
   if (m.containsKey('timestampValue')) return trTime(DateTime.parse(m['timestampValue']));
   if (m.containsKey('mapValue')) return _decodeFields(m['mapValue']['fields']);
-  if (m.containsKey('arrayValue')) return [for (final x in (m['arrayValue']['values'] as List? ?? const [])) _decodeValue(x)];
+  if (m.containsKey('arrayValue')) {
+    return [for (final x in (m['arrayValue']['values'] as List? ?? const [])) _decodeValue(x)];
+  }
   if (m.containsKey('referenceValue')) return m['referenceValue'];
   return null; // bytesValue (dekont parçaları) burada kullanılmaz
 }
 
-Map<String, dynamic> _encodeFields(Map<String, dynamic> data) => {for (final e in data.entries) e.key: _encodeValue(e.value)};
+Map<String, dynamic> _encodeFields(Map<String, dynamic> data) => {
+  for (final e in data.entries) e.key: _encodeValue(e.value),
+};
 
 Map<String, dynamic> _encodeValue(Object? v) => switch (v) {
-      null => {'nullValue': null},
-      bool b => {'booleanValue': b},
-      int i => {'integerValue': '$i'},
-      double d => {'doubleValue': d},
-      String s => {'stringValue': s},
-      DateTime t => {'timestampValue': t.toUtc().toIso8601String()},
-      List l => {
-          'arrayValue': {'values': [for (final x in l) _encodeValue(x)]},
-        },
-      Map<String, dynamic> m => {
-          'mapValue': {'fields': _encodeFields(m)},
-        },
-      _ => {'stringValue': v.toString()},
-    };
+  null => {'nullValue': null},
+  bool b => {'booleanValue': b},
+  int i => {'integerValue': '$i'},
+  double d => {'doubleValue': d},
+  String s => {'stringValue': s},
+  DateTime t => {'timestampValue': t.toUtc().toIso8601String()},
+  List l => {
+    'arrayValue': {
+      'values': [for (final x in l) _encodeValue(x)],
+    },
+  },
+  Map<String, dynamic> m => {
+    'mapValue': {'fields': _encodeFields(m)},
+  },
+  _ => {'stringValue': v.toString()},
+};
