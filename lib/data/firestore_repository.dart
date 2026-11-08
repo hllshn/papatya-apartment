@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'models.dart';
 import 'repository.dart';
@@ -60,14 +61,39 @@ class FirestoreRepository implements Repository {
     }
   }
 
+  /// Google Cloud → OAuth "Web client" kimliği (gizli değil). Android'de yerel hesap
+  /// seçicinin Firebase için geçerli kimlik jetonu (ID token) üretmesi için gerekir.
+  static const _googleServerClientId =
+      '476536794721-93hq2q85orv5fgbfmgi1bkvjpli7frj3.apps.googleusercontent.com';
+  static Future<void>? _gsiInit;
+
+  bool get _useNativeGoogle => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   @override
   Future<void> signInWithGoogle() async {
     final provider = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
     if (kIsWeb) {
       await _auth.signInWithPopup(provider);
-    } else {
-      await _auth.signInWithProvider(provider);
+      return;
     }
+    if (_useNativeGoogle) {
+      // Telefonda kayıtlı Google hesaplarından seçim (Credential Manager) — tarayıcı açılmaz
+      try {
+        await (_gsiInit ??= GoogleSignIn.instance.initialize(serverClientId: _googleServerClientId));
+        final account = await GoogleSignIn.instance.authenticate();
+        final idToken = account.authentication.idToken;
+        if (idToken == null) throw Exception('Google kimlik jetonu alınamadı');
+        await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+        return;
+      } on GoogleSignInException catch (e) {
+        if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) {
+          return; // kullanıcı hesap seçiciyi kapattı
+        }
+        debugPrint('Yerel Google girişi başarısız (${e.code}), tarayıcı ile deneniyor: ${e.description}');
+      }
+    }
+    // Yedek: tarayıcı tabanlı giriş (ör. Google Play hizmetleri olmayan cihazlar, iOS)
+    await _auth.signInWithProvider(provider);
   }
 
   @override
@@ -83,7 +109,14 @@ class FirestoreRepository implements Repository {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    if (_useNativeGoogle && _gsiInit != null) {
+      try {
+        await GoogleSignIn.instance.signOut(); // bir sonraki girişte hesap seçici yine açılsın
+      } catch (_) {}
+    }
+    await _auth.signOut();
+  }
 
   @override
   Future<void> addFcmToken(String uid, String token) =>
