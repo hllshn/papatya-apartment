@@ -277,6 +277,13 @@ class DemoRepository implements Repository {
   }
 
   @override
+  Future<void> reopenNotice(String id) async {
+    final n = _notices.items[id];
+    if (n == null) return;
+    _notices.put(PaymentNotice.fromMap(id, {...n.toMap(), 'status': NoticeStatus.pending.name}));
+  }
+
+  @override
   Future<void> rejectNotice(String id, String reason) async {
     final n = _notices.items[id]!;
     _notices.put(PaymentNotice.fromMap(id, {...n.toMap(), 'status': NoticeStatus.rejected.name, 'reason': reason}));

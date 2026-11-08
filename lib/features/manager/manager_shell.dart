@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/dates.dart';
 import '../../core/ledger.dart';
 import '../../core/notifications.dart';
+import '../../core/reconcile.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -65,6 +66,18 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
         if (list.isNotEmpty) await repo.addCharges(list);
         await repo.saveSettings(s.copyWith(lastAutoDuesPeriod: period));
         if (list.isNotEmpty && mounted) showSnack(context, '${periodLabel(period)} aidatları ${list.length} daireye otomatik eklendi');
+      }
+      // Onaylanmış ama ödemesi olmayan bildirim varsa ödemeyi tamamla (veri tutarlılığı)
+      final missing = missingNoticePayments(
+        notices: await ref.read(noticesProvider.future),
+        payments: await ref.read(paymentsProvider.future),
+        users: await ref.read(usersProvider.future),
+      );
+      for (final p in missing) {
+        await repo.addPayment(p);
+      }
+      if (missing.isNotEmpty && mounted) {
+        showSnack(context, '${missing.length} onaylı ödeme bildiriminin eksik ödeme kaydı tamamlandı');
       }
     } catch (e, st) {
       debugPrint('Yönetici başlangıç işlemi: $e\n$st');

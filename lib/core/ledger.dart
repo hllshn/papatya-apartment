@@ -15,6 +15,14 @@ library;
 import '../data/models.dart';
 import 'dates.dart';
 
+/// Avans parçası: hangi tarihte, kimin ödemesinden kalan ne kadar tutar
+class CreditChunk {
+  final DateTime date;
+  int amount;
+  final ResidentType? source;
+  CreditChunk(this.date, this.amount, this.source);
+}
+
 class ChargeStatus {
   final Charge charge;
   int paid = 0;
@@ -50,6 +58,9 @@ class UnitLedger {
   /// Taraf bazında hesaplar (null anahtarı = ortak). Sadece birleşik daire hesabında dolu.
   final Map<ResidentType?, UnitLedger> byParty;
 
+  /// Kullanılmamış avansın parçaları (tarih, tutar, kaynak taraf) — taraflar arası aktarım için
+  final List<CreditChunk> creditChunks;
+
   const UnitLedger({
     required this.unitId,
     required this.charges,
@@ -60,7 +71,21 @@ class UnitLedger {
     required this.credit,
     required this.now,
     this.byParty = const {},
+    this.creditChunks = const [],
   });
+
+  UnitLedger withCredit(int c) => UnitLedger(
+        unitId: unitId,
+        charges: charges,
+        totalCharged: totalCharged,
+        totalPaid: totalPaid,
+        principalDue: principalDue,
+        interestDue: interestDue,
+        credit: c,
+        now: now,
+        byParty: byParty,
+        creditChunks: creditChunks,
+      );
 
   int get totalDue => principalDue + interestDue;
 
@@ -140,20 +165,50 @@ UnitLedger computeUnitLedger({
   required bool interestEnabled,
   required double monthlyRate,
 }) {
+  UnitLedger run(List<Charge> c, List<Payment> p) => computeLedger(
+        unitId: unitId,
+        charges: c,
+        payments: p,
+        now: now,
+        interestEnabled: interestEnabled,
+        monthlyRate: monthlyRate,
+      );
+
+  // 1) Malik ve kiracı önce kendi borçlarını kapatır
   final byParty = <ResidentType?, UnitLedger>{};
-  for (final p in const <ResidentType?>[null, ResidentType.owner, ResidentType.tenant]) {
+  for (final p in const [ResidentType.owner, ResidentType.tenant]) {
     final c = charges.where((x) => x.unitId == unitId && x.party == p).toList();
     final pay = payments.where((x) => x.unitId == unitId && x.party == p).toList();
     if (c.isEmpty && pay.isEmpty) continue;
-    byParty[p] = computeLedger(
-      unitId: unitId,
-      charges: c,
-      payments: pay,
-      now: now,
-      interestEnabled: interestEnabled,
-      monthlyRate: monthlyRate,
-    );
+    byParty[p] = run(c, pay);
   }
+
+  // 2) Kalan avansları ortak (daire geneli) borçlara aktarılır — ör. taraf belirtilmeden
+  //    oluşmuş aidatı kiracı ödediyse borç kapanır
+  final sharedCharges = charges.where((x) => x.unitId == unitId && x.party == null).toList();
+  final sharedPayments = payments.where((x) => x.unitId == unitId && x.party == null).toList();
+  if (sharedCharges.isNotEmpty || sharedPayments.isNotEmpty) {
+    var i = 0;
+    final transfers = <Payment>[
+      for (final l in byParty.values)
+        for (final c in l.creditChunks)
+          if (c.amount > 0)
+            Payment(id: 'transfer_${i++}', unitId: unitId, amount: c.amount, date: c.date, party: c.source),
+    ];
+    final shared = run(sharedCharges, [...sharedPayments, ...transfers]);
+    byParty[null] = shared.withCredit(
+      shared.creditChunks.where((c) => c.source == null).fold(0, (s, c) => s + c.amount),
+    );
+    // 3) Ortak borçlarda kullanılmayan aktarım, sahibinin avansı olarak geri döner
+    if (transfers.isNotEmpty) {
+      for (final p in const [ResidentType.owner, ResidentType.tenant]) {
+        final l = byParty[p];
+        if (l == null) continue;
+        byParty[p] = l.withCredit(shared.creditChunks.where((c) => c.source == p).fold(0, (s, c) => s + c.amount));
+      }
+    }
+  }
+
   return _merge(unitId, now, byParty.values.toList(), byParty);
 }
 
@@ -186,7 +241,8 @@ UnitLedger computeLedger({
 
   double crystallized = 0; // geç ödenen anaparadan kesinleşen faiz
   int interestPaid = 0;
-  int credit = 0;
+  final chunks = <CreditChunk>[];
+  int creditTotal() => chunks.fold(0, (s, c) => s + c.amount);
   final issued = <ChargeStatus>[];
 
   double interestFor(ChargeStatus s, int portion, DateTime at) {
@@ -208,11 +264,15 @@ UnitLedger computeLedger({
       final s = e.charge!;
       issued.add(s);
       issued.sort((a, b) => a.charge.dueDate.compareTo(b.charge.dueDate));
-      if (credit > 0) {
-        final portion = credit < s.remaining ? credit : s.remaining;
+      // Avans (en eski parçadan başlayarak) yeni borca uygulanır
+      for (final c in chunks) {
+        if (s.remaining <= 0) break;
+        if (c.amount <= 0) continue;
+        final portion = c.amount < s.remaining ? c.amount : s.remaining;
         settle(s, portion, e.date);
-        credit -= portion;
+        c.amount -= portion;
       }
+      chunks.removeWhere((c) => c.amount <= 0);
       continue;
     }
 
@@ -235,7 +295,7 @@ UnitLedger computeLedger({
       }
     }
     // 3) Avans
-    if (amount > 0) credit += amount;
+    if (amount > 0) chunks.add(CreditChunk(e.date, amount, e.payment!.party));
   }
 
   // İşleyen faiz (henüz ödenmemiş, vadesi geçmiş anapara)
@@ -258,8 +318,9 @@ UnitLedger computeLedger({
     totalPaid: pays.fold(0, (s, p) => s + p.amount),
     principalDue: principalDue,
     interestDue: interestDue > 0 ? interestDue : 0,
-    credit: credit,
+    credit: creditTotal(),
     now: now,
+    creditChunks: chunks,
   );
 }
 

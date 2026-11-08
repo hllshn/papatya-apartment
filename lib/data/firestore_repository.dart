@@ -279,6 +279,9 @@ class FirestoreRepository implements Repository {
   }
 
   @override
+  Future<void> reopenNotice(String id) => _c('notices').doc(id).update({'status': NoticeStatus.pending.name});
+
+  @override
   Future<void> rejectNotice(String id, String reason) =>
       _c('notices').doc(id).update({'status': NoticeStatus.rejected.name, 'reason': reason});
 

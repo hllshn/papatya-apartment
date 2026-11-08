@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/contact.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
+import '../../core/reconcile.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../shared/attachments.dart';
+import 'forms.dart' show PartySelector;
 import '../shared/widgets.dart';
 
 /// Yönetici onay kutusu: yeni kayıtlar + dekontlu ödeme bildirimleri + yetkiler
@@ -234,18 +236,27 @@ class _PendingUserCardState extends ConsumerState<_PendingUserCard> {
   }
 }
 
-class _NoticeCard extends ConsumerWidget {
+class _NoticeCard extends ConsumerStatefulWidget {
   const _NoticeCard({required this.notice, required this.unitNo});
   final PaymentNotice notice;
   final int unitNo;
+  @override
+  ConsumerState<_NoticeCard> createState() => _NoticeCardState();
+}
+
+class _NoticeCardState extends ConsumerState<_NoticeCard> {
+  ResidentType? _party;
+  bool _partyChosen = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final n = notice;
+  Widget build(BuildContext context) {
+    final n = widget.notice;
+    final unitNo = widget.unitNo;
     final repo = ref.read(repositoryProvider);
-    // Ödeme, bildirimi gönderen kişinin tarafına (malik/kiracı) sayılır
+    // Varsayılan: bildirimi gönderen kişinin tarafı (malik/kiracı)
     final sender = (ref.watch(usersProvider).value ?? const <AppUser>[]).where((u) => u.uid == n.uid).firstOrNull;
-    final party = sender?.residentType;
+    final party = _partyChosen ? _party : sender?.residentType;
+    final ledger = ledgerFor(ref.watch(ledgersProvider), n.unitId);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -256,8 +267,7 @@ class _NoticeCard extends ConsumerWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Daire $unitNo • ${n.senderName}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                Text('Ödeme tarihi: ${fmtDate(n.date)} · ${partyLabel(party)} borcuna sayılır',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                Text('Ödeme tarihi: ${fmtDate(n.date)}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
               ]),
             ),
             Text(formatTL(n.amount), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.green)),
@@ -266,6 +276,23 @@ class _NoticeCard extends ConsumerWidget {
           if (n.attachmentIds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: AttachmentList(ids: n.attachmentIds)),
           if (n.attachmentIds.isEmpty)
             const Padding(padding: EdgeInsets.only(top: 8), child: Text('Dekont eklenmemiş', style: TextStyle(color: AppColors.orange, fontSize: 13))),
+          const SizedBox(height: 12),
+          PartySelector(
+            value: party,
+            label: 'Hangi borca sayılsın?',
+            onChanged: (p) => setState(() {
+              _party = p;
+              _partyChosen = true;
+            }),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Daire $unitNo güncel borç: ${partyLabel(party)} ${formatTL(ledger.forViewer(party).totalDue)}'
+              '${party != null ? ' (ortak borçlar dahil)' : ''}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
+          ),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -292,7 +319,7 @@ class _NoticeCard extends ConsumerWidget {
                   () => repo.approveNotice(
                     n,
                     Payment(
-                      id: repo.newId('payments'),
+                      id: noticePaymentId(n.id), // aynı bildirim iki kez ödemeye dönüşemez
                       unitId: n.unitId,
                       amount: n.amount,
                       date: n.date,

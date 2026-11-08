@@ -66,6 +66,9 @@ abstract class Repository {
   Future<void> approveNotice(PaymentNotice n, Payment payment);
   Future<void> rejectNotice(String id, String reason);
 
+  /// Bildirimi tekrar "onay bekliyor" yapar (bağlı ödeme silindiğinde)
+  Future<void> reopenNotice(String id);
+
   // ---- Kasa
   Stream<List<Expense>> expenses();
   Future<void> saveExpense(Expense e);

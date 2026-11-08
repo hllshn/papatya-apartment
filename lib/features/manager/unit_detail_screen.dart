@@ -176,7 +176,10 @@ class UnitDetailScreen extends ConsumerWidget {
                     onPressed: () async {
                       if (await confirm(context, 'Ödemeyi sil', '${formatTL(p.amount)} tutarındaki ödeme silinsin mi? Daire borcu yeniden hesaplanır.') &&
                           context.mounted) {
-                        await guarded(context, () => repo.deletePayment(p.id), success: 'Ödeme silindi');
+                        await guarded(context, () async {
+                          await repo.deletePayment(p.id);
+                          if (p.noticeId != null) await repo.reopenNotice(p.noticeId!); // bildirim tekrar onay bekler
+                        }, success: p.noticeId != null ? 'Ödeme silindi; bildirim tekrar onay bekliyor' : 'Ödeme silindi');
                       }
                     },
                   ),

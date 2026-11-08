@@ -207,7 +207,10 @@ class _CashScreenState extends ConsumerState<CashScreen> {
     if (!await confirm(context, 'Kaydı sil', '"${t.title}" (${formatTL(t.amount.abs())}) silinsin mi?') || !mounted) return;
     final repo = ref.read(repositoryProvider);
     await guarded(context, () async {
-      if (src is Payment) await repo.deletePayment(src.id);
+      if (src is Payment) {
+        await repo.deletePayment(src.id);
+        if (src.noticeId != null) await repo.reopenNotice(src.noticeId!); // bildirim tekrar onay bekler
+      }
       if (src is Income) await repo.deleteIncome(src.id);
     }, success: 'Kayıt silindi');
   }
