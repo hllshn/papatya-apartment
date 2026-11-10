@@ -9,8 +9,8 @@
 |---|---|
 | Panel: kasa bakiyesi, tahsilat oranı, bugünkü işler, geciken alacak | Sadece **kendi** borcu: anapara + gecikme faizi + gecikme günü |
 | Aidatlar: aylık liste, 16×12 yıllık matris, WhatsApp rapor | IBAN ve alıcı adını **tek dokunuşla kopyalama** |
-| Her ay aidatları **otomatik oluşturma** (daireye özel tutar) | "Ödeme Bildir": dekont (fotoğraf/PDF) ekleyip yöneticiye gönderme |
-| Ödeme al / borç ekle / borç sil / faizi sil (yalnızca yönetici) | Apartman giderleri: **Aylık** ve **Yıllık** sekmeler, dekontlar |
+| Her ay aidatları **otomatik oluşturma** (daireye özel tutar, yönetici dairesi muaf) | "Ödeme Bildir": dekont (fotoğraf/PDF) ekleyip yöneticiye gönderme |
+| Ödeme al / borç ekle / borç sil / faizi sil (yalnızca yönetici) | **Kasa**: güncel bakiye, bu ayın gelir/gider toplamı, **Aylık** ve **Yıllık** giderler, dekontlar |
 | Gider ekleme (aylık/yıllık) + **dekont/resim ekleme** | Duyurular ve oylamalar (daire başı tek oy) |
 | Üyeler: malik/kiracı, telefon, tek dokunuşla **WhatsApp / arama** | Yöneticiye WhatsApp / arama |
 | Google ile kayıt olan kişileri **onaylama** ve daireye atama | Vade yaklaşınca ve 30 gün dolunca **otomatik bildirim** |
@@ -20,6 +20,16 @@
 **Gecikme tazminatı:** Kat Mülkiyeti Kanunu md. 20'ye göre aylık **%5**. Vadesi geçen anaparaya günlük
 olarak işler (oran ayarlardan değiştirilebilir veya kapatılabilir). Hesap kuralları
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) dosyasında anlatılıyor.
+
+**Aidat kimden istenir:** Malik ve kiracı borçları ayrı takip edilir. Dairede aktif kiracı varsa aylık aidat
+**yalnızca kiracıya** yazılır, malik bu borcu kendi ekranında görmez; kiracı yoksa malike yazılır. Ek ödeme ve
+demirbaş gibi borçlar yönetici tarafından malike, kiracıya veya ortak olarak yansıtılabilir.
+
+**Yönetici muafiyeti:** Yöneticinin oturduğu daireye aylık aidat yazılmaz (ek ödeme / demirbaş yansır).
+**Ayarlar → Yönetici aylık aidattan muaf** ile kapatılabilir.
+
+**Kasa şeffaflığı:** Sakinler kasa bakiyesini ve aylık gelir/gider toplamlarını görür; hangi dairenin ne ödediği
+görünmez. Özeti yönetici uygulaması her gelir/gider/ödeme değişikliğinde günceller (`settings/cash`).
 
 ## Hemen deneyin (Firebase olmadan)
 
@@ -116,7 +126,7 @@ Uygulama kapalı olsa bile her sabah **10:00'da** GitHub Actions üzerinde `tool
 ## Uçtan uca testler
 
 ```bash
-flutter test                                                         # birim + widget (29 test)
+flutter test                                                         # birim + widget (56 test)
 firebase emulators:exec --only firestore "cd test/e2e && npm test"   # güvenlik kuralları + hatırlatma görevi (18 test)
 ```
 

@@ -24,7 +24,7 @@ lib/
 └── features/
     ├── auth/                 Giriş, onay bekleme, yönlendirme (AuthGate)
     ├── manager/              Panel · Aidatlar · Üyeler · Kasa · Asistan + formlar
-    ├── resident/             Ana Sayfa · Borcum · Giderler · Duyurular · Profil
+    ├── resident/             Ana Sayfa · Borcum · Kasa · Duyurular · Profil
     └── shared/               Ortak bileşenler (borç kartı, gider listesi, ekler, oylama)
 ```
 
@@ -33,6 +33,7 @@ lib/
 | Koleksiyon | İçerik | Okuma | Yazma |
 |---|---|---|---|
 | `settings/app` | IBAN, aidat, faiz oranı, vade günü, yönetici tel. | giriş yapan herkes | yönetici |
+| `settings/cash` | kasa özeti: bakiye + aylık gelir/gider toplamı (daire bazında ödeme yok) | giriş yapan herkes | yönetici (uygulama otomatik günceller) |
 | `units/{d01..d16}` | daire no, kat, daireye özel aidat | onaylı | yönetici |
 | `users/{uid}` | Google hesabı, rol, durum, bağlı daire | kendisi + yönetici | kendisi (sadece ad/tel/talep), yönetici |
 | `residents` | malik/kiracı kişi kaydı, telefon | yönetici | yönetici |
