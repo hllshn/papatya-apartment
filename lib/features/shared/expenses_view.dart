@@ -12,7 +12,8 @@ import 'widgets.dart';
 /// Giderler: "Aylık Giderler" ve "Yıllık Giderler" olarak iki sekme.
 /// Tüm onaylı kullanıcılar görür; dekontlar herkese açıktır.
 class ExpensesView extends ConsumerStatefulWidget {
-  const ExpensesView({super.key, this.onEdit, this.onDelete});
+  const ExpensesView({super.key, this.onEdit, this.onDelete, this.header});
+  final Widget? header;
   final void Function(Expense e)? onEdit;
   final void Function(Expense e)? onDelete;
   @override
@@ -39,6 +40,7 @@ class _ExpensesViewState extends ConsumerState<ExpensesView> {
     }
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+      if (widget.header != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: widget.header!),
       SegmentedButton<ExpenseFrequency>(
         segments: const [
           ButtonSegment(value: ExpenseFrequency.monthly, label: Text('Aylık Giderler'), icon: Icon(Icons.calendar_view_month)),
@@ -115,6 +117,39 @@ class ExpenseTile extends StatelessWidget {
           ]),
         ]),
       ),
+    );
+  }
+}
+
+/// Kasa özeti kartı (sakin ekranı): güncel bakiye + bu ayın gelir/gider toplamı.
+class CashSummaryCard extends ConsumerWidget {
+  const CashSummaryCard({super.key, this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(cashSummaryProvider).value;
+    if (c == null) {
+      return AppCard(onTap: onTap, child: const Text('Kasa bilgisi henüz yayınlanmadı.', style: TextStyle(color: AppColors.muted)));
+    }
+    final period = periodKey(DateTime.now());
+    return AppCard(
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('APARTMAN KASASI', style: TextStyle(color: AppColors.muted, letterSpacing: 1.5, fontWeight: FontWeight.w600, fontSize: 12)),
+        const SizedBox(height: 4),
+        Text(formatTL(c.balance),
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: c.balance >= 0 ? AppColors.green : AppColors.red)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: Text('Bu ay gelir: ${formatTL(c.income[period] ?? 0)}',
+                style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w600, fontSize: 13)),
+          ),
+          Text('Bu ay gider: ${formatTL(c.expense[period] ?? 0)}',
+              style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600, fontSize: 13)),
+        ]),
+      ]),
     );
   }
 }

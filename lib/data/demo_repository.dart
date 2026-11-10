@@ -12,6 +12,11 @@ import 'repository.dart';
 class DemoRepository implements Repository {
   DemoRepository({DateTime? now}) : _now = now ?? DateTime.now() {
     _seed();
+    _cash.value = CashSummary.from(
+      payments: _payments.items.values.toList(),
+      incomes: _incomes.items.values.toList(),
+      expenses: _expenses.items.values.toList(),
+    );
   }
 
   final DateTime _now;
@@ -31,6 +36,7 @@ class DemoRepository implements Repository {
   final _notices = _Store<PaymentNotice>((e) => e.id);
   final _expenses = _Store<Expense>((e) => e.id);
   final _incomes = _Store<Income>((e) => e.id);
+  final _cash = _Value<CashSummary?>(null);
   final _announcements = _Store<Announcement>((e) => e.id);
   final _polls = _Store<Poll>((e) => e.id);
   final _votes = <String, _Store<Vote>>{};
@@ -303,6 +309,10 @@ class DemoRepository implements Repository {
   Future<void> saveIncome(Income i) async => _incomes.put(i);
   @override
   Future<void> deleteIncome(String id) async => _incomes.remove(id);
+  @override
+  Stream<CashSummary?> cashSummary() => _cash.stream;
+  @override
+  Future<void> saveCashSummary(CashSummary s) async => _cash.set(s);
 
   // ------------------------------------------------------------- İletişim
 

@@ -524,6 +524,51 @@ class Income {
       };
 }
 
+/// Sakinlere açık kasa özeti: bakiye + aylık gelir/gider toplamları.
+/// Daire bazında ödeme içermez (gizlilik). Yönetici uygulaması günceller.
+class CashSummary {
+  final int balance;
+  final Map<String, int> income; // dönem ('2026-11') → toplam gelir (kuruş)
+  final Map<String, int> expense; // dönem → toplam gider (kuruş)
+
+  const CashSummary({required this.balance, this.income = const {}, this.expense = const {}});
+
+  factory CashSummary.from({required List<Payment> payments, required List<Income> incomes, required List<Expense> expenses}) {
+    String key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+    final inc = <String, int>{}, exp = <String, int>{};
+    var balance = 0;
+    for (final p in payments.where((p) => p.method.countsAsIncome)) {
+      inc[key(p.date)] = (inc[key(p.date)] ?? 0) + p.amount;
+      balance += p.amount;
+    }
+    for (final i in incomes) {
+      inc[key(i.date)] = (inc[key(i.date)] ?? 0) + i.amount;
+      balance += i.amount;
+    }
+    for (final e in expenses) {
+      exp[key(e.date)] = (exp[key(e.date)] ?? 0) + e.amount;
+      balance -= e.amount;
+    }
+    return CashSummary(balance: balance, income: inc, expense: exp);
+  }
+
+  static Map<String, int> _ints(dynamic m) => {for (final e in ((m as Map?) ?? const {}).entries) '${e.key}': readInt(e.value)};
+
+  factory CashSummary.fromMap(Map<String, dynamic> m) =>
+      CashSummary(balance: readInt(m['balance']), income: _ints(m['income']), expense: _ints(m['expense']));
+
+  Map<String, dynamic> toMap() => {'balance': balance, 'income': income, 'expense': expense};
+
+  static bool _same(Map<String, int> a, Map<String, int> b) => a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CashSummary && other.balance == balance && _same(other.income, income) && _same(other.expense, expense);
+
+  @override
+  int get hashCode => Object.hash(balance, income.length, expense.length);
+}
+
 // ---------------------------------------------------------------- Ödeme bildirimi
 
 enum NoticeStatus { pending, approved, rejected }
@@ -740,6 +785,7 @@ class AppSettings {
   final double monthlyInterestRate; // 0.05 = aylık %5 (KMK md.20)
   final bool autoDues; // her ay aidatları otomatik oluştur
   final bool autoReminders; // sunucudan otomatik borç hatırlatma bildirimi
+  final bool managerDuesExempt; // yöneticinin oturduğu daireye aylık aidat yazılmaz
   final String welcomeTemplate; // boş → varsayılan metin
   final String farewellTemplate; // boş → varsayılan metin
   final String managerName;
@@ -758,6 +804,7 @@ class AppSettings {
     this.monthlyInterestRate = 0.05,
     this.autoDues = true,
     this.autoReminders = true,
+    this.managerDuesExempt = true,
     this.welcomeTemplate = '',
     this.farewellTemplate = '',
     this.managerName = 'Yönetici',
@@ -790,6 +837,7 @@ class AppSettings {
       monthlyInterestRate: (m['monthlyInterestRate'] as num?)?.toDouble() ?? d.monthlyInterestRate,
       autoDues: m['autoDues'] ?? d.autoDues,
       autoReminders: m['autoReminders'] ?? d.autoReminders,
+      managerDuesExempt: m['managerDuesExempt'] ?? d.managerDuesExempt,
       welcomeTemplate: m['welcomeTemplate'] ?? '',
       farewellTemplate: m['farewellTemplate'] ?? '',
       managerName: m['managerName'] ?? d.managerName,
@@ -810,6 +858,7 @@ class AppSettings {
         'monthlyInterestRate': monthlyInterestRate,
         'autoDues': autoDues,
         'autoReminders': autoReminders,
+        'managerDuesExempt': managerDuesExempt,
         'welcomeTemplate': welcomeTemplate,
         'farewellTemplate': farewellTemplate,
         'managerName': managerName,
@@ -827,6 +876,7 @@ class AppSettings {
     double? monthlyInterestRate,
     bool? autoDues,
     bool? autoReminders,
+    bool? managerDuesExempt,
     String? welcomeTemplate,
     String? farewellTemplate,
     String? managerName,
@@ -845,6 +895,7 @@ class AppSettings {
         monthlyInterestRate: monthlyInterestRate ?? this.monthlyInterestRate,
         autoDues: autoDues ?? this.autoDues,
         autoReminders: autoReminders ?? this.autoReminders,
+        managerDuesExempt: managerDuesExempt ?? this.managerDuesExempt,
         welcomeTemplate: welcomeTemplate ?? this.welcomeTemplate,
         farewellTemplate: farewellTemplate ?? this.farewellTemplate,
         managerName: managerName ?? this.managerName,

@@ -142,6 +142,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       settings: s,
       existingChargeIds: charges.map((c) => c.id).toSet(),
       payerByUnit: duesPayers(ref.read(residentsProvider).value ?? const []),
+      exemptUnitIds: ref.read(duesExemptUnitsProvider),
     );
     if (list.isEmpty) {
       showSnack(context, 'Tüm dairelerin bu ay aidatı zaten var');
@@ -229,7 +230,9 @@ class _UnitDuesRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = ledger.statusForPeriod(period);
+    final exempt = ref.watch(duesExemptUnitsProvider).contains(unit.id);
     final (label, color) = switch (st) {
+      null when exempt => ('Muaf (yönetici)', AppColors.teal),
       null => ('Aidat yok', AppColors.grey),
       final s when s.isPaid => ('Ödendi', AppColors.green),
       final s when s.isOverdue(now) => ('${s.overdueDays(now)} gün gecikti', AppColors.red),

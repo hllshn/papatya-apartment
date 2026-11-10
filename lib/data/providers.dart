@@ -28,6 +28,10 @@ final settingsValueProvider = Provider<AppSettings>((ref) => ref.watch(settingsP
 
 final unitsProvider = StreamProvider<List<Unit>>((ref) => ref.watch(repositoryProvider).units());
 
+/// Aylık aidattan muaf daireler (yöneticinin dairesi)
+final duesExemptUnitsProvider = Provider<Set<String>>(
+    (ref) => duesExemptUnits(ref.watch(settingsValueProvider), ref.watch(usersProvider).value ?? const []));
+
 /// Yöneticiye özel akışlar: sakinler için boş liste (güvenlik kuralları zaten engeller).
 Stream<List<T>> _managerOnly<T>(Ref ref, Stream<List<T>> Function(Repository) f) {
   if (!ref.watch(isManagerProvider)) return Stream.value(<T>[]);
@@ -105,4 +109,23 @@ final cashBalanceProvider = Provider<int>((ref) {
   return payments.where((p) => p.method.countsAsIncome).fold<int>(0, (s, p) => s + p.amount) +
       incomes.fold<int>(0, (s, i) => s + i.amount) -
       expenses.fold<int>(0, (s, e) => s + e.amount);
+});
+
+/// Sakinlere açık kasa özeti (bakiye + aylık gelir/gider toplamları)
+final cashSummaryProvider = StreamProvider<CashSummary?>((ref) {
+  if (ref.watch(scopeUnitIdProvider) == '__none__') return Stream.value(null);
+  return ref.watch(repositoryProvider).cashSummary();
+});
+
+/// Yönetici: yayınlanması gereken güncel kasa özeti.
+/// Veriler henüz yüklenmediyse veya yayındaki özet zaten güncelse null.
+final cashSummaryToPublishProvider = Provider<CashSummary?>((ref) {
+  if (!ref.watch(isManagerProvider)) return null;
+  final payments = ref.watch(paymentsProvider);
+  final incomes = ref.watch(incomesProvider);
+  final expenses = ref.watch(expensesProvider);
+  final published = ref.watch(cashSummaryProvider);
+  if (!payments.hasValue || !incomes.hasValue || !expenses.hasValue || !published.hasValue) return null;
+  final next = CashSummary.from(payments: payments.value!, incomes: incomes.value!, expenses: expenses.value!);
+  return next == published.value ? null : next;
 });

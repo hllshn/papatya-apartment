@@ -109,7 +109,7 @@ void main() {
     await shot(t, '13_sakin_ana');
     await nav(t, 'Borcum');
     await shot(t, '14_sakin_borcum');
-    await nav(t, 'Giderler');
+    await nav(t, 'Kasa');
     await shot(t, '15_sakin_giderler');
     await nav(t, 'Duyurular');
     await shot(t, '16_sakin_duyurular');

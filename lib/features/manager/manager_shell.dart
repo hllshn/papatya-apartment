@@ -33,6 +33,11 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+    // Kasa özetini sakinler için güncel tut (gelir/gider/ödeme her değiştiğinde)
+    ref.listenManual(cashSummaryToPublishProvider, fireImmediately: true, (_, next) {
+      if (next == null) return;
+      ref.read(repositoryProvider).saveCashSummary(next).catchError((Object e) => debugPrint('Kasa özeti yayınlanamadı: $e'));
+    });
   }
 
   /// Açılışta: 16 daireyi garanti et, bu ayın aidatlarını (bir kez) üret.
@@ -62,11 +67,56 @@ class _ManagerShellState extends ConsumerState<ManagerShell> {
           settings: s,
           existingChargeIds: charges.map((c) => c.id).toSet(),
           payerByUnit: duesPayers(residents),
+          exemptUnitIds: duesExemptUnits(s, await ref.read(usersProvider.future)),
         );
         if (list.isNotEmpty) await repo.addCharges(list);
         await repo.saveSettings(s.copyWith(lastAutoDuesPeriod: period));
         if (list.isNotEmpty && mounted) showSnack(context, '${periodLabel(period)} aidatları ${list.length} daireye otomatik eklendi');
       }
+      // Yönetici aidattan muafsa: bu ayın henüz hiç ödenmemiş aidatını yönetici dairesinden kaldır
+      final exempt = duesExemptUnits(s, await ref.read(usersProvider.future));
+      if (exempt.isNotEmpty) {
+        final all = await ref.read(chargesProvider.future);
+        final pays = await ref.read(paymentsProvider.future);
+        for (final unitId in exempt) {
+          final id = Charge.duesId(unitId, period);
+          final c = all.where((x) => x.id == id).firstOrNull;
+          if (c == null) continue;
+          final l = computeUnitLedger(
+            unitId: unitId,
+            charges: all,
+            payments: pays,
+            now: DateTime.now(),
+            interestEnabled: s.interestEnabled,
+            monthlyRate: s.monthlyInterestRate,
+          );
+          final st = l.charges.where((x) => x.charge.id == id).firstOrNull;
+          if (st != null && st.paid == 0) await repo.deleteCharge(id);
+        }
+      }
+
+      // Dairede hem malik hem kiracı varsa aidat yalnızca kiracıya yansır: bu ayın henüz
+      // ödenmemiş aidatı başka tarafa (malik / ortak) yazılmışsa kiracıya aktar
+      {
+        final payers = duesPayers(await ref.read(residentsProvider.future));
+        final all = await ref.read(chargesProvider.future);
+        final pays = await ref.read(paymentsProvider.future);
+        for (final c in all) {
+          if (c.kind != ChargeKind.dues || c.period != period) continue;
+          if (payers[c.unitId] != ResidentType.tenant || c.party == ResidentType.tenant) continue;
+          final l = computeUnitLedger(
+            unitId: c.unitId,
+            charges: all,
+            payments: pays,
+            now: DateTime.now(),
+            interestEnabled: s.interestEnabled,
+            monthlyRate: s.monthlyInterestRate,
+          );
+          final st = l.charges.where((x) => x.charge.id == c.id).firstOrNull;
+          if (st != null && st.paid == 0) await repo.updateCharge(c.copyWith(party: ResidentType.tenant));
+        }
+      }
+
       // Onaylanmış ama ödemesi olmayan bildirim varsa ödemeyi tamamla (veri tutarlılığı)
       final missing = missingNoticePayments(
         notices: await ref.read(noticesProvider.future),

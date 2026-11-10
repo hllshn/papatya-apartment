@@ -105,6 +105,40 @@ void main() {
     });
   });
 
+  test('Yönetici dairesi aylık aidattan muaf, kiracılı dairede aidat kiracıya yazılır', () {
+    const units = [Unit(id: 'd01', no: 1, floor: 1), Unit(id: 'd02', no: 2, floor: 1)];
+    const users = [
+      AppUser(uid: 'm', name: 'Y', email: '', role: UserRole.manager, status: UserStatus.approved, unitId: 'd01'),
+    ];
+    List<Charge> build(AppSettings s) => buildDuesCharges(
+          period: '2026-11',
+          units: units,
+          settings: s,
+          existingChargeIds: const {},
+          payerByUnit: const {'d02': ResidentType.tenant},
+          exemptUnitIds: duesExemptUnits(s, users),
+        );
+    final list = build(const AppSettings());
+    expect(list.map((c) => c.unitId), ['d02'], reason: 'yönetici dairesine aidat yazılmaz');
+    expect(list.single.party, tenant);
+    expect(build(const AppSettings(managerDuesExempt: false)).length, 2);
+  });
+
+  test('Kasa özeti: bakiye ve aylık toplamlar (borç silme gelir sayılmaz)', () {
+    final c = CashSummary.from(
+      payments: [
+        pay(50000, DateTime(2026, 11, 3)),
+        Payment(id: 'w', unitId: 'd02', amount: 99900, date: DateTime(2026, 11, 4), method: PaymentMethod.waiver),
+      ],
+      incomes: [Income(id: 'i', title: 'Devir', amount: 100000, date: DateTime(2026, 10, 1))],
+      expenses: [Expense(id: 'e', title: 'Elektrik', category: 'Elektrik', amount: 30000, date: DateTime(2026, 11, 5))],
+    );
+    expect(c.balance, 120000);
+    expect(c.income, {'2026-11': 50000, '2026-10': 100000});
+    expect(c.expense, {'2026-11': 30000});
+    expect(CashSummary.fromMap(c.toMap()), c);
+  });
+
   test('Hatırlatma: tarafın borcu o tarafa gider, ortak borç herkese', () {
     PushUser pu(String uid, ResidentType? type) =>
         PushUser(AppUser(uid: uid, name: uid, email: '', status: UserStatus.approved, unitId: 'd02', residentType: type), ['t-$uid']);

@@ -77,6 +77,10 @@ abstract class Repository {
   Future<void> saveIncome(Income i);
   Future<void> deleteIncome(String id);
 
+  /// Sakinlere açık kasa özeti (yönetici uygulaması yazar, herkes okur)
+  Stream<CashSummary?> cashSummary();
+  Future<void> saveCashSummary(CashSummary s);
+
   // ---- İletişim
   Stream<List<Announcement>> announcements();
   Future<void> saveAnnouncement(Announcement a);

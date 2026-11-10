@@ -12,7 +12,7 @@ import 'repository.dart';
 /// Firestore gerçeklemesi (Firebase ücretsiz Spark planı ile uyumlu:
 /// Cloud Functions ve Storage kullanılmaz).
 ///
-/// Koleksiyonlar: settings/app, units, users, residents, charges, payments,
+/// Koleksiyonlar: settings/app, settings/cash (kasa özeti), units, users, residents, charges, payments,
 /// notices, expenses, incomes, announcements, polls/{id}/votes, tasks,
 /// attachments/{id}/chunks
 class FirestoreRepository implements Repository {
@@ -304,6 +304,14 @@ class FirestoreRepository implements Repository {
 
   @override
   Future<void> deleteIncome(String id) => _c('incomes').doc(id).delete();
+
+  @override
+  Stream<CashSummary?> cashSummary() =>
+      _c('settings').doc('cash').snapshots().map((s) => s.exists ? CashSummary.fromMap(s.data()!) : null);
+
+  @override
+  Future<void> saveCashSummary(CashSummary s) =>
+      _c('settings').doc('cash').set({...s.toMap(), 'updatedAt': FieldValue.serverTimestamp()});
 
   // ------------------------------------------------------------- İletişim
 

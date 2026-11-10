@@ -96,8 +96,9 @@ void main() {
 
     await tapNav(tester, 'Borcum');
     expect(find.textContaining('Ödenmemiş Borçlar'), findsOneWidget);
-    await tapNav(tester, 'Giderler');
+    await tapNav(tester, 'Kasa');
     expect(find.text('Aylık Giderler'), findsOneWidget);
+    expect(find.text('APARTMAN KASASI'), findsWidgets, reason: 'sakin kasa bakiyesini görür');
     await tester.tap(find.text('Yıllık Giderler'));
     await tester.pumpAndSettle();
     await tapNav(tester, 'Duyurular');

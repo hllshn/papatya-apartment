@@ -342,12 +342,16 @@ List<Charge> buildDuesCharges({
   required AppSettings settings,
   required Set<String> existingChargeIds,
   Map<String, ResidentType> payerByUnit = const {},
+  Set<String> exemptUnitIds = const {},
 }) {
   final issue = periodStart(period);
   final due = issue.add(Duration(days: settings.paymentTermDays));
   return [
     for (final u in units)
-      if (u.duesEnabled && u.duesAmount(settings) > 0 && !existingChargeIds.contains(Charge.duesId(u.id, period)))
+      if (u.duesEnabled &&
+          !exemptUnitIds.contains(u.id) &&
+          u.duesAmount(settings) > 0 &&
+          !existingChargeIds.contains(Charge.duesId(u.id, period)))
         Charge(
           id: Charge.duesId(u.id, period),
           unitId: u.id,
@@ -362,6 +366,11 @@ List<Charge> buildDuesCharges({
         ),
   ];
 }
+
+/// Aylık aidattan muaf daireler: ayar açıksa onaylı yöneticilerin oturduğu daireler.
+Set<String> duesExemptUnits(AppSettings s, List<AppUser> users) => !s.managerDuesExempt
+    ? const {}
+    : {for (final u in users) if (u.isManager && u.unitId != null) u.unitId!};
 
 /// Aidatın varsayılan sorumlusu: dairede aktif kiracı varsa kiracı, yoksa malik.
 Map<String, ResidentType> duesPayers(List<Resident> residents) {

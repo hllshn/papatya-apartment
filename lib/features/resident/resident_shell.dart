@@ -44,7 +44,7 @@ class _ResidentShellState extends ConsumerState<ResidentShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Ana Sayfa'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Borcum'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Giderler'),
+          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Kasa'),
           NavigationDestination(icon: Icon(Icons.campaign_outlined), selectedIcon: Icon(Icons.campaign), label: 'Duyurular'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
         ],
@@ -126,6 +126,8 @@ class _HomeTab extends ConsumerWidget {
           ]),
           const SizedBox(height: 16),
           IbanCard(unitNo: no),
+          const SizedBox(height: 12),
+          CashSummaryCard(onTap: () => onNavigate(2)),
           SectionHeader('Son Duyurular', action: 'Tümü', onAction: () => onNavigate(3)),
           if (news.isEmpty) const AppCard(child: Text('Henüz duyuru yok.')),
           for (final a in news.take(3)) _AnnouncementCard(a),
@@ -145,10 +147,8 @@ class _DebtTab extends ConsumerWidget {
     final me = ref.watch(meProvider)!;
     final s = ref.watch(settingsValueProvider);
     final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!).forViewer(me.residentType);
-    final payments = [
-      for (final p in ref.watch(paymentsProvider).value ?? const <Payment>[])
-        if (me.residentType == null || p.party == null || p.party == me.residentType) p,
-    ]..sort((a, b) => b.date.compareTo(a.date));
+    // Malik ve kiracı dairenin tüm ödemelerini aynı şekilde görür
+    final payments = [...ref.watch(paymentsProvider).value ?? const <Payment>[]]..sort((a, b) => b.date.compareTo(a.date));
     final notices = [...ref.watch(noticesProvider).value ?? const <PaymentNotice>[]]..sort((a, b) => b.date.compareTo(a.date));
     final open = ledger.openCharges.reversed.toList();
     final paid = ledger.charges.where((c) => c.isPaid).toList().reversed.toList();
@@ -237,8 +237,8 @@ class _ExpensesTab extends StatelessWidget {
   const _ExpensesTab();
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Apartman Giderleri')),
-        body: const Constrained(child: ExpensesView()),
+        appBar: AppBar(title: const Text('Apartman Kasası')),
+        body: const Constrained(child: ExpensesView(header: CashSummaryCard())),
       );
 }
 
@@ -364,7 +364,7 @@ class _ProfileTab extends ConsumerWidget {
           const SizedBox(height: 12),
           const Text(
             'Gizlilik: Bu uygulamada yalnızca kendi dairenizin borç ve ödeme bilgilerini görebilirsiniz. '
-            'Apartman giderleri ve dekontları tüm kat maliklerine açıktır.',
+            'Apartman kasası (bakiye, aylık gelir/gider toplamı), giderler ve dekontları tüm sakinlere açıktır.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),

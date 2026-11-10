@@ -27,6 +27,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late bool _interest = s.interestEnabled;
   late bool _auto = s.autoDues;
   late bool _reminders = s.autoReminders;
+  late bool _mgrExempt = s.managerDuesExempt;
 
   static bool validIban(String raw) {
     final v = raw.replaceAll(' ', '').toUpperCase();
@@ -79,6 +80,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: const Text('Her ay aidatları otomatik oluştur'),
               value: _auto,
               onChanged: (v) => setState(() => _auto = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Yönetici aylık aidattan muaf'),
+              subtitle: const Text('Yöneticinin oturduğu daireye aylık aidat yazılmaz (ek ödeme / demirbaş yansır)'),
+              value: _mgrExempt,
+              onChanged: (v) => setState(() => _mgrExempt = v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -146,6 +154,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           monthlyInterestRate: _interest ? double.parse(_rate.text.replaceAll(',', '.')) / 100 : null,
           autoDues: _auto,
           autoReminders: _reminders,
+          managerDuesExempt: _mgrExempt,
           managerName: _mgrName.text.trim(),
           managerPhone: phoneFromField(_mgrPhone.text),
         );
