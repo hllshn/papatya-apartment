@@ -8,6 +8,8 @@
 /// Web'de yerel bildirim planlanamaz; bunun yerine uygulama içi uyarı bandı gösterilir.
 library;
 
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -33,7 +35,7 @@ class ReminderService {
       tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
       await _plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_stat_papatya'),
           iOS: DarwinInitializationSettings(),
         ),
       );
@@ -53,6 +55,9 @@ class ReminderService {
       channelDescription: 'Aidat son ödeme ve gecikme hatırlatmaları',
       importance: Importance.high,
       priority: Priority.high,
+      icon: 'ic_stat_papatya',
+      largeIcon: DrawableResourceAndroidBitmap('notif_logo'),
+      color: Color(0xFF3F7FD0),
     ),
     iOS: DarwinNotificationDetails(),
   );

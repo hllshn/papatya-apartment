@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/logo_wordmark.png" alt="Papatya Apartmanı" width="420"></p>
+
 # 🌼 Papatya Apartmanı — Aidat & Borç Takip
 
 8 katlı, 16 daireli Papatya Apartmanı için aidat, borç, gider ve iletişim uygulaması.

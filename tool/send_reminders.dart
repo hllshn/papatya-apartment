@@ -233,9 +233,10 @@ class _Firestore {
           'data': {'kind': p.kind.name, 'unitId': p.unitId ?? ''},
           'android': {
             'priority': 'high',
-            'notification': {'channel_id': 'borc_hatirlatma'},
+            'notification': {'channel_id': 'borc_hatirlatma', 'icon': 'ic_stat_papatya', 'color': '#3F7FD0'},
           },
           'webpush': {
+            'notification': {'icon': '$appUrl/icons/Icon-192.png', 'badge': '$appUrl/icons/Icon-192.png'},
             'fcm_options': {'link': appUrl},
           },
         },

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.7+8
+version: 1.0.8+9
 
 environment:
   sdk: ^3.13.7
@@ -122,9 +122,9 @@ flutter:
 flutter_launcher_icons:
   image_path: "assets/brand/logo_icon.png"
   android: "ic_launcher"
-  adaptive_icon_background: "#3F5070"
+  adaptive_icon_background: "assets/brand/logo_background.png"
   adaptive_icon_foreground: "assets/brand/logo_foreground.png"
-  adaptive_icon_monochrome: "assets/brand/logo_foreground.png"
+  adaptive_icon_monochrome: "assets/brand/logo_monochrome.png"
   ios: true
   remove_alpha_ios: true
   web:

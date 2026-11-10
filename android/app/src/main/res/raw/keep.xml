@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yalnızca Dart tarafından adıyla kullanılan kaynaklar (bildirim ikonları) küçültmede silinmesin -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_papatya,@drawable/notif_logo" />
