@@ -41,7 +41,8 @@ lib/
 | `payments` | tahsilat / borç silme | yönetici + **o daire** | yönetici |
 | `notices` | sakinin dekontlu "ödedim" bildirimi | yönetici + o daire | o daire oluşturur, yönetici onaylar |
 | `expenses` | gider (aylık/yıllık), dekont kimlikleri | onaylı herkes | yönetici |
-| `incomes`, `tasks` | aidat dışı gelir, ajanda | yönetici | yönetici |
+| `incomes` | aidat dışı gelir, dekont kimlikleri | onaylı herkes | yönetici |
+| `tasks` | ajanda | yönetici | yönetici |
 | `announcements`, `polls/{id}/votes/{unitId}` | duyuru, oylama | onaylı | yönetici / oy: o daire |
 | `attachments/{id}/chunks/{n}` | dosya parçaları (≤700 KB) | `unitId` boşsa onaylı herkes, doluysa o daire + yönetici | yönetici, sakin kendi dairesi için |
 

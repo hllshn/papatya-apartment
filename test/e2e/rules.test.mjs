@@ -85,11 +85,11 @@ describe('Gizlilik: sakin yalnızca kendi dairesini görür', () => {
     }
   });
 
-  test('kişi listesini (telefonlar), gelirleri, ajandayı, diğer kullanıcıları göremez', async () => {
+  test('kişi listesini (telefonlar), ajandayı, diğer kullanıcıları göremez', async () => {
     const db = as('res3');
     await assertFails(getDocs(collection(db, 'residents')));
     await assertFails(getDoc(doc(db, 'residents/r3')));
-    await assertFails(getDocs(collection(db, 'incomes')));
+    await assertSucceeds(getDocs(collection(db, 'incomes'))); // gelirler şeffaf
     await assertFails(getDocs(collection(db, 'tasks')));
     await assertFails(getDocs(collection(db, 'users')));
     await assertFails(getDoc(doc(db, 'users/res5')));

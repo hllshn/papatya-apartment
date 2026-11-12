@@ -12,7 +12,7 @@
 | Panel: kasa bakiyesi, tahsilat oranı, bugünkü işler, geciken alacak | Sadece **kendi** borcu: anapara + gecikme faizi + gecikme günü |
 | Aidatlar: aylık liste, 16×12 yıllık matris, WhatsApp rapor | IBAN ve alıcı adını **tek dokunuşla kopyalama** |
 | Her ay aidatları **otomatik oluşturma** (daireye özel tutar, yönetici dairesi muaf) | "Ödeme Bildir": dekont (fotoğraf/PDF) ekleyip yöneticiye gönderme |
-| Ödeme al / borç ekle / borç sil / faizi sil (yalnızca yönetici) | **Kasa**: güncel bakiye, bu ayın gelir/gider toplamı, **Aylık** ve **Yıllık** giderler, dekontlar |
+| Ödeme al / borç ekle / borç sil / faizi sil (yalnızca yönetici) | **Kasa**: güncel bakiye, **Gelirler** (aidat dışı gelirler + dekontları), **Aylık** ve **Yıllık** giderler, dekontlar |
 | Gider ekleme (aylık/yıllık) + **dekont/resim ekleme** | Duyurular ve oylamalar (daire başı tek oy) |
 | Üyeler: malik/kiracı, telefon, tek dokunuşla **WhatsApp / arama** | Yöneticiye WhatsApp / arama |
 | Google ile kayıt olan kişileri **onaylama** ve daireye atama | Vade yaklaşınca ve 30 gün dolunca **otomatik bildirim** |
@@ -30,8 +30,8 @@ demirbaş gibi borçlar yönetici tarafından malike, kiracıya veya ortak olara
 **Yönetici muafiyeti:** Yöneticinin oturduğu daireye aylık aidat yazılmaz (ek ödeme / demirbaş yansır).
 **Ayarlar → Yönetici aylık aidattan muaf** ile kapatılabilir.
 
-**Kasa şeffaflığı:** Sakinler kasa bakiyesini ve aylık gelir/gider toplamlarını görür; hangi dairenin ne ödediği
-görünmez. Özeti yönetici uygulaması her gelir/gider/ödeme değişikliğinde günceller (`settings/cash`).
+**Kasa şeffaflığı:** Sakinler kasa bakiyesini, tüm gelir ve giderleri dekontlarıyla görür; aidat tahsilatları yalnızca
+aylık toplam olarak görünür, hangi dairenin ne ödediği görünmez. Özeti yönetici uygulaması her gelir/gider/ödeme değişikliğinde günceller (`settings/cash`).
 
 ## Hemen deneyin (Firebase olmadan)
 
@@ -134,7 +134,8 @@ firebase emulators:exec --only firestore "cd test/e2e && npm test"   # güvenlik
 
 ## Ücretsiz plan sınırları
 - **Dosyalar:** Dekontlar (fotoğraflar 1600 px'e sıkıştırılır, PDF en fazla 4 MB) Firestore'da parçalar halinde
-  saklanır. 1 GB'lık ücretsiz kota binlerce dekont için yeterli.
+  saklanır. 1 GB'lık ücretsiz kota binlerce dekont için yeterli. Bir kez açılan dekont cihazda saklanır
+  (mobil: uygulama klasörü, web: oturum boyunca bellek), tekrar indirilmez.
 - **Otomatik bildirim:** Cloud Functions ücretli plan istediği için bildirimler **cihazda planlanır**.
   Uygulama her açıldığında vade öncesi, vade günü ve gecikmeden sonra haftalık hatırlatmalar yeniden kurulur.
   Uygulama uzun süre hiç açılmazsa yeni borçlar için bildirim planlanamaz. Yönetici "Borç Hatırlat" ile

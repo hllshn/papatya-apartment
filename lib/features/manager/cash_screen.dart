@@ -78,10 +78,10 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
                     icon: const Icon(Icons.calendar_month),
-                    label: const Text('Aylık / Yıllık Gider'),
+                    label: const Text('Gelir & Gider'),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('Giderler')),
+                        appBar: AppBar(title: const Text('Gelir & Gider Defteri')),
                         body: Constrained(child: ExpensesView(onEdit: (e) => showExpenseSheet(context, existing: e), onDelete: (e) => _deleteExpense(e))),
                       ),
                     )),

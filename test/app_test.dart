@@ -87,7 +87,7 @@ void main() {
     expect(charges.every((c) => c.unitId == 'd03'), isTrue, reason: 'başka dairenin borcu sızmamalı');
     expect((await readP(tester, container, paymentsProvider)).every((p) => p.unitId == 'd03'), isTrue);
     expect(await readP(tester, container, residentsProvider), isEmpty, reason: 'sakin kişi listesini görmemeli');
-    expect(await readP(tester, container, incomesProvider), isEmpty);
+    expect(await readP(tester, container, incomesProvider), isNotEmpty, reason: 'gelirler herkese açık');
     expect(await readP(tester, container, usersProvider), isEmpty);
 
     expect(find.text('Güncel Borcunuz'), findsOneWidget);

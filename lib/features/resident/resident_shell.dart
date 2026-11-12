@@ -8,6 +8,7 @@ import '../../core/notifications.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../shared/announcement_card.dart';
 import '../shared/attachments.dart';
 import '../shared/expenses_view.dart';
 import '../shared/ledger_views.dart';
@@ -130,7 +131,7 @@ class _HomeTab extends ConsumerWidget {
           CashSummaryCard(onTap: () => onNavigate(2)),
           SectionHeader('Son Duyurular', action: 'Tümü', onAction: () => onNavigate(3)),
           if (news.isEmpty) const AppCard(child: Text('Henüz duyuru yok.')),
-          for (final a in news.take(3)) _AnnouncementCard(a),
+          for (final a in news.take(3)) AnnouncementCard(a),
         ]),
       ),
     );
@@ -262,7 +263,7 @@ class _NewsTab extends ConsumerWidget {
           ],
           const SectionHeader('Duyurular', icon: Icons.campaign),
           if (news.isEmpty) const EmptyState(icon: Icons.campaign_outlined, text: 'Henüz duyuru yok'),
-          for (final a in news) _AnnouncementCard(a),
+          for (final a in news) AnnouncementCard(a),
           if (closedPolls.isNotEmpty) ...[
             const SectionHeader('Sonuçlanan Oylamalar'),
             for (final p in closedPolls) PollCard(poll: p),
@@ -271,28 +272,6 @@ class _NewsTab extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _AnnouncementCard extends StatelessWidget {
-  const _AnnouncementCard(this.a);
-  final Announcement a;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const CircleIcon(Icons.campaign, color: AppColors.blue, size: 38),
-              const SizedBox(width: 10),
-              Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-              Text(fmtDate(a.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-            ]),
-            const SizedBox(height: 8),
-            SelectableText(a.body, style: const TextStyle(height: 1.4)),
-            if (a.attachmentIds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: AttachmentList(ids: a.attachmentIds)),
-          ]),
-        ),
-      );
 }
 
 // ============================================================== Profil
@@ -364,7 +343,7 @@ class _ProfileTab extends ConsumerWidget {
           const SizedBox(height: 12),
           const Text(
             'Gizlilik: Bu uygulamada yalnızca kendi dairenizin borç ve ödeme bilgilerini görebilirsiniz. '
-            'Apartman kasası (bakiye, aylık gelir/gider toplamı), giderler ve dekontları tüm sakinlere açıktır.',
+            'Apartman kasası (bakiye, gelirler, giderler) ve dekontları tüm sakinlere açıktır.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),

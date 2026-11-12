@@ -6,6 +6,7 @@ import 'package:papatya_apt/core/messages.dart';
 import 'package:papatya_apt/data/demo_repository.dart';
 import 'package:papatya_apt/data/models.dart';
 import 'package:papatya_apt/data/providers.dart';
+import 'package:papatya_apt/features/manager/announcements_admin_screen.dart';
 import 'package:papatya_apt/features/manager/members_screen.dart';
 import 'package:papatya_apt/features/manager/receipts_screen.dart';
 import 'package:papatya_apt/main.dart';
@@ -31,8 +32,11 @@ void main() {
     const s = AppSettings(managerName: 'Halil Şahin');
     test('alanlar doldurulur', () {
       final t = fillTemplate('{ad} · Daire {daire} · {apartman} · {iban} · {alici} · {banka} · {yonetici}', s, 'Ayşe', 7);
-      expect(t, 'Ayşe · Daire 7 · Papatya Apartmanı · TR89 0006 4000 0015 3005 5383 61 · '
-          'Papatya Apartmanı Kat Malikleri Yönetim Kurulu Başkanlığı · Türkiye İş Bankası · Halil Şahin');
+      expect(
+        t,
+        'Ayşe · Daire 7 · Papatya Apartmanı · TR89 0006 4000 0015 3005 5383 61 · '
+        'Papatya Apartmanı Kat Malikleri Yönetim Kurulu Başkanlığı · Türkiye İş Bankası · Halil Şahin',
+      );
     });
     test('boş şablon → varsayılan metin; özel şablon kullanılır', () {
       expect(welcomeText(s, 'Ayşe', 7), contains('Aramıza hoş geldiniz Ayşe'));
@@ -56,8 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     var entries = c.read(receiptEntriesProvider);
     expect(entries.length, 5);
-    expect(entries.map((e) => e.type).toSet(),
-        {ReceiptType.expense, ReceiptType.payment, ReceiptType.notice});
+    expect(entries.map((e) => e.type).toSet(), {ReceiptType.expense, ReceiptType.payment, ReceiptType.notice});
     final notice = entries.singleWhere((e) => e.type == ReceiptType.notice);
     expect(notice.who, 'Hatice Polat');
     expect(notice.unitNo, 11);
@@ -67,7 +70,15 @@ void main() {
     final n = (await repo.notices().first).single;
     await repo.approveNotice(
       n,
-      Payment(id: 'pn', unitId: n.unitId, amount: n.amount, date: n.date, payerName: n.senderName, attachmentIds: n.attachmentIds, noticeId: n.id),
+      Payment(
+        id: 'pn',
+        unitId: n.unitId,
+        amount: n.amount,
+        date: n.date,
+        payerName: n.senderName,
+        attachmentIds: n.attachmentIds,
+        noticeId: n.id,
+      ),
     );
     await tester.pumpAndSettle();
     entries = c.read(receiptEntriesProvider);
@@ -172,6 +183,21 @@ void main() {
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
     expect((await repo.settings().first).welcomeTemplate, 'Hoş geldin {ad}! Daire {daire} artık senin.');
+  });
+
+  testWidgets('Yönetici duyuruyu silebilir', (tester) async {
+    final (repo, _) = await boot(tester);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Asansör Bakımı'), findsOneWidget);
+    final before = (await repo.announcements().first).length;
+
+    await tester.tap(find.byTooltip('Duyuruyu sil').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sil'));
+    await tester.pumpAndSettle();
+    expect((await repo.announcements().first).length, before - 1);
   });
 }
 

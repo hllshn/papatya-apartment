@@ -5,7 +5,7 @@ rules_version = '2';
 // İlkeler:
 //  1. Sakin YALNIZCA kendi dairesinin borç / ödeme / bildirim kayıtlarını okuyabilir.
 //  2. Ödeme, borç, gider, gelir ekleme/çıkarma YALNIZCA yöneticiye açıktır.
-//  3. Giderler, duyurular ve gider dekontları tüm ONAYLI kullanıcılara açıktır.
+//  3. Giderler, aidat dışı gelirler, duyurular ve bunların dekontları tüm ONAYLI kullanıcılara açıktır.
 //  4. Yeni kullanıcı kendini sadece "onay bekliyor / sakin / dairesiz" olarak oluşturabilir;
 //     rolünü, durumunu veya dairesini kendisi değiştiremez.
 //  5. Kişi listesi (telefonlar) yalnızca yöneticiye açıktır.
@@ -85,8 +85,10 @@ service cloud.firestore {
       allow write: if isManager();
     }
 
+    // Aidat dışı gelirler (devir, kira, faiz...) ve dekontları: şeffaflık için tüm onaylı kullanıcılara açık
     match /incomes/{id} {
-      allow read, write: if isManager();
+      allow read: if approved();
+      allow write: if isManager();
     }
 
     match /tasks/{id} {

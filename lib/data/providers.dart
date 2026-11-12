@@ -40,7 +40,6 @@ Stream<List<T>> _managerOnly<T>(Ref ref, Stream<List<T>> Function(Repository) f)
 
 final residentsProvider = StreamProvider<List<Resident>>((ref) => _managerOnly(ref, (r) => r.residents()));
 final usersProvider = StreamProvider<List<AppUser>>((ref) => _managerOnly(ref, (r) => r.users()));
-final incomesProvider = StreamProvider<List<Income>>((ref) => _managerOnly(ref, (r) => r.incomes()));
 final tasksProvider = StreamProvider<List<TodoTask>>((ref) => _managerOnly(ref, (r) => r.tasks()));
 
 final chargesProvider = StreamProvider<List<Charge>>((ref) {
@@ -65,6 +64,12 @@ final noticesProvider = StreamProvider<List<PaymentNotice>>((ref) {
 final expensesProvider = StreamProvider<List<Expense>>((ref) {
   if (ref.watch(scopeUnitIdProvider) == '__none__') return Stream.value(const []);
   return ref.watch(repositoryProvider).expenses();
+});
+
+/// Aidat dışı gelirler (dekontlarıyla) de tüm onaylı kullanıcılara açıktır.
+final incomesProvider = StreamProvider<List<Income>>((ref) {
+  if (ref.watch(scopeUnitIdProvider) == '__none__') return Stream.value(const []);
+  return ref.watch(repositoryProvider).incomes();
 });
 
 final announcementsProvider = StreamProvider<List<Announcement>>((ref) {

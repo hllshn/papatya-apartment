@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../core/cache/attachment_cache.dart';
 import 'models.dart';
 import 'repository.dart';
 
@@ -360,6 +361,9 @@ class FirestoreRepository implements Repository {
 
   // ------------------------------------------------------------- Ekler
 
+  /// İndirilen dekontlar cihazda tutulur (Firestore okuma trafiğini azaltır)
+  final _cache = AttachmentCache.instance;
+
   @override
   Future<String> uploadAttachment({
     required Uint8List bytes,
@@ -387,17 +391,27 @@ class FirestoreRepository implements Repository {
       'createdAt': FieldValue.serverTimestamp(),
       'createdBy': _auth.currentUser?.uid,
     });
+    // Yükleyen cihaz dosyayı zaten biliyor: tekrar indirmesin
+    await _cache.putInfo(Attachment(id: ref.id, name: name, mime: mime, size: bytes.length, chunkCount: chunkCount, unitId: unitId));
+    await _cache.putBytes(ref.id, bytes);
     return ref.id;
   }
 
   @override
   Future<Attachment?> attachmentInfo(String id) async {
+    final cached = await _cache.info(id);
+    if (cached != null) return cached;
     final s = await _c('attachments').doc(id).get();
-    return s.exists ? Attachment.fromMap(s.id, s.data()!) : null;
+    if (!s.exists) return null;
+    final a = Attachment.fromMap(s.id, s.data()!);
+    await _cache.putInfo(a);
+    return a;
   }
 
   @override
   Future<Uint8List> downloadAttachment(String id) async {
+    final cached = await _cache.bytes(id);
+    if (cached != null) return cached; // cihazda var → Firestore'a gitme
     final info = await attachmentInfo(id);
     if (info == null) throw Exception('Dosya bulunamadı');
     final b = BytesBuilder(copy: false);
@@ -406,7 +420,9 @@ class FirestoreRepository implements Repository {
       final blob = s.data()?['data'];
       if (blob is Blob) b.add(blob.bytes);
     }
-    return b.takeBytes();
+    final bytes = b.takeBytes();
+    if (bytes.length == info.size) await _cache.putBytes(id, bytes); // eksiksizse cihaza kaydet
+    return bytes;
   }
 
   @override
@@ -418,6 +434,7 @@ class FirestoreRepository implements Repository {
     }
     batch.delete(_c('attachments').doc(id));
     await batch.commit();
+    await _cache.remove(id);
   }
 
   @override

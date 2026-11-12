@@ -9,8 +9,11 @@ import '../../data/providers.dart';
 import 'attachments.dart';
 import 'widgets.dart';
 
-/// Giderler: "Aylık Giderler" ve "Yıllık Giderler" olarak iki sekme.
-/// Tüm onaylı kullanıcılar görür; dekontlar herkese açıktır.
+enum _CashTab { income, monthly, yearly }
+
+/// Kasa defteri: "Gelirler", "Aylık Giderler" ve "Yıllık Giderler" sekmeleri.
+/// Tüm onaylı kullanıcılar görür; gelir ve gider dekontları herkese açıktır.
+/// Aidat tahsilatları daire bazında gösterilmez (gizlilik), yalnızca aylık toplamı görünür.
 class ExpensesView extends ConsumerStatefulWidget {
   const ExpensesView({super.key, this.onEdit, this.onDelete, this.header});
   final Widget? header;
@@ -21,15 +24,81 @@ class ExpensesView extends ConsumerStatefulWidget {
 }
 
 class _ExpensesViewState extends ConsumerState<ExpensesView> {
-  ExpenseFrequency _tab = ExpenseFrequency.monthly;
+  _CashTab _tab = _CashTab.income;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   Widget build(BuildContext context) {
+    final yearly = _tab == _CashTab.yearly;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+      if (widget.header != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: widget.header!),
+      SegmentedButton<_CashTab>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: _CashTab.income, label: Text('Gelirler'), icon: Icon(Icons.arrow_downward)),
+          ButtonSegment(value: _CashTab.monthly, label: Text('Aylık Giderler')),
+          ButtonSegment(value: _CashTab.yearly, label: Text('Yıllık Giderler')),
+        ],
+        selected: {_tab},
+        onSelectionChanged: (v) => setState(() => _tab = v.first),
+      ),
+      const SizedBox(height: 8),
+      MonthNavigator(month: _month, yearOnly: yearly, onChanged: (m) => setState(() => _month = m)),
+      ...(_tab == _CashTab.income ? _incomes() : _expenses(yearly ? ExpenseFrequency.yearly : ExpenseFrequency.monthly)),
+    ]);
+  }
+
+  List<Widget> _incomes() {
+    final all = ref.watch(incomesProvider).value ?? const <Income>[];
+    final list = all.where((i) => sameMonth(i.date, _month)).toList()..sort((a, b) => b.date.compareTo(a.date));
+    final other = list.fold<int>(0, (s, i) => s + i.amount);
+    final summary = ref.watch(cashSummaryProvider).value;
+    final total = summary?.income[periodKey(_month)] ?? other;
+    final dues = (total - other).clamp(0, total);
+    final yearTotal = summary == null
+        ? all.where((i) => i.date.year == _month.year).fold<int>(0, (s, i) => s + i.amount)
+        : summary.income.entries.where((e) => e.key.startsWith('${_month.year}-')).fold<int>(0, (s, e) => s + e.value);
+    return [
+      AppCard(
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${monthLabel(_month)} gelirleri', style: const TextStyle(color: AppColors.muted)),
+              Text(formatTL(total), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.green)),
+            ]),
+          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('${_month.year} toplam gelir', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text(formatTL(yearTotal), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      if (dues > 0)
+        _LineCard(
+          icon: Icons.home_work_outlined,
+          title: 'Aidat ve borç tahsilatları',
+          subtitle: 'Dairelerden toplanan (daire bazında gösterilmez)',
+          amount: dues,
+        ),
+      if (list.isEmpty && dues == 0) const EmptyState(icon: Icons.savings_outlined, text: 'Bu ay gelir kaydı yok'),
+      for (final i in list)
+        _LineCard(
+          icon: Icons.savings_outlined,
+          title: i.title,
+          subtitle: 'Diğer gelir • ${fmtDate(i.date)}',
+          note: i.note,
+          amount: i.amount,
+          attachmentIds: i.attachmentIds,
+        ),
+    ];
+  }
+
+  List<Widget> _expenses(ExpenseFrequency freq) {
     final all = ref.watch(expensesProvider).value ?? const [];
-    final monthly = _tab == ExpenseFrequency.monthly;
+    final monthly = freq == ExpenseFrequency.monthly;
     final list = all
-        .where((e) => e.frequency == _tab && (monthly ? sameMonth(e.date, _month) : e.date.year == _month.year))
+        .where((e) => e.frequency == freq && (monthly ? sameMonth(e.date, _month) : e.date.year == _month.year))
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     final total = list.fold<int>(0, (s, e) => s + e.amount);
@@ -38,19 +107,7 @@ class _ExpensesViewState extends ConsumerState<ExpensesView> {
     for (final e in list) {
       byCat[e.category] = (byCat[e.category] ?? 0) + e.amount;
     }
-
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
-      if (widget.header != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: widget.header!),
-      SegmentedButton<ExpenseFrequency>(
-        segments: const [
-          ButtonSegment(value: ExpenseFrequency.monthly, label: Text('Aylık Giderler'), icon: Icon(Icons.calendar_view_month)),
-          ButtonSegment(value: ExpenseFrequency.yearly, label: Text('Yıllık Giderler'), icon: Icon(Icons.calendar_today)),
-        ],
-        selected: {_tab},
-        onSelectionChanged: (v) => setState(() => _tab = v.first),
-      ),
-      const SizedBox(height: 8),
-      MonthNavigator(month: _month, yearOnly: !monthly, onChanged: (m) => setState(() => _month = m)),
+    return [
       AppCard(
         child: Row(children: [
           Expanded(
@@ -77,8 +134,41 @@ class _ExpensesViewState extends ConsumerState<ExpensesView> {
       if (list.isEmpty)
         EmptyState(icon: Icons.receipt_long_outlined, text: monthly ? 'Bu ay aylık gider kaydı yok' : 'Bu yıl yıllık gider kaydı yok'),
       for (final e in list) ExpenseTile(expense: e, onEdit: widget.onEdit, onDelete: widget.onDelete),
-    ]);
+    ];
   }
+}
+
+/// Gelir satırı (dekontlu)
+class _LineCard extends StatelessWidget {
+  const _LineCard({required this.icon, required this.title, required this.subtitle, required this.amount, this.note = '', this.attachmentIds = const []});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String note;
+  final int amount;
+  final List<String> attachmentIds;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: AppCard(
+          padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CircleIcon(icon, color: AppColors.green, size: 46),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(note, style: const TextStyle(fontSize: 13))),
+                if (attachmentIds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: AttachmentList(ids: attachmentIds)),
+              ]),
+            ),
+            Text(formatTL(amount, showSign: true), style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 16)),
+          ]),
+        ),
+      );
 }
 
 class ExpenseTile extends StatelessWidget {

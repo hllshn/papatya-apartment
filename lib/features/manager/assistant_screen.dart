@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../shared/widgets.dart';
+import 'announcements_admin_screen.dart';
 import 'dues_screen.dart';
 import 'forms.dart';
 import 'inbox_screen.dart';
@@ -23,7 +24,7 @@ class AssistantScreen extends ConsumerWidget {
     final repo = ref.read(repositoryProvider);
 
     final actions = <_Action>[
-      _Action(Icons.campaign, 'Duyuru', AppColors.blue, () => showAnnouncementSheet(context)),
+      _Action(Icons.campaign, 'Duyurular', AppColors.blue, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()))),
       _Action(Icons.how_to_vote, 'Oylama', AppColors.purple, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PollsAdminScreen()))),
       _Action(Icons.request_quote, 'Ek Ödeme', AppColors.orange, () => showChargeSheet(context, title: 'Ek ödeme')),
       _Action(Icons.calculate, 'Gider\nPaylaştır', AppColors.teal, () => showChargeSheet(context, split: true)),
