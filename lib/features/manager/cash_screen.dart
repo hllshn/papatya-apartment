@@ -170,7 +170,7 @@ class _CashScreenState extends ConsumerState<CashScreen> {
             },
           ),
           ListTile(
-            leading: const CircleIcon(Icons.savings_outlined, color: AppColors.teal, size: 40),
+            leading: const CircleIcon(Icons.payments_outlined, color: AppColors.teal, size: 40),
             title: const Text('Diğer Gelir'),
             subtitle: const Text('Devir, kira, faiz geliri vb.'),
             onTap: () {

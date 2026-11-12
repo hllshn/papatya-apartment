@@ -25,7 +25,7 @@ extension ReceiptTypeX on ReceiptType {
   IconData get icon => switch (this) {
         ReceiptType.expense => Icons.arrow_upward,
         ReceiptType.payment => Icons.arrow_downward,
-        ReceiptType.income => Icons.savings_outlined,
+        ReceiptType.income => Icons.payments_outlined,
         ReceiptType.notice => Icons.upload_file,
         ReceiptType.announcement => Icons.campaign_outlined,
       };

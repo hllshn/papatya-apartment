@@ -81,10 +81,10 @@ class _ExpensesViewState extends ConsumerState<ExpensesView> {
           subtitle: 'Dairelerden toplanan (daire bazında gösterilmez)',
           amount: dues,
         ),
-      if (list.isEmpty && dues == 0) const EmptyState(icon: Icons.savings_outlined, text: 'Bu ay gelir kaydı yok'),
+      if (list.isEmpty && dues == 0) const EmptyState(icon: Icons.payments_outlined, text: 'Bu ay gelir kaydı yok'),
       for (final i in list)
         _LineCard(
-          icon: Icons.savings_outlined,
+          icon: Icons.payments_outlined,
           title: i.title,
           subtitle: 'Diğer gelir • ${fmtDate(i.date)}',
           note: i.note,
