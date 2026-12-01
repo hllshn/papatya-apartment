@@ -118,7 +118,8 @@ APK her zaman `android/release-key.jks` ile imzalanmalıdır (anahtar değişirs
 **Yeni sürüm yayınlama:**
 1. `pubspec.yaml` → `version` satırını artırın (ör. `1.0.12+13` → `1.0.13+14`).
 2. `tool/release.sh "Kısa sürüm notu"` — testler, APK, web derlenir; APK GitHub Release olarak, web ve
-   `android.json` Firebase Hosting'e yüklenir. (Bir kerelik: `brew install gh && gh auth login`.)
+   `android.json` Firebase Hosting'e yüklenir. `gh` girişi yoksa GitHub sayfası açılır; APK'yı sürükleyip
+   *Publish release* deyip Enter'a basmanız yeterli.
 3. Borç hesabını etkileyen kritik düzeltmelerde: `tool/release.sh --zorunlu "Sürüm notu"` → eski APK'lar güncellenmeden açılmaz.
 
 Not: 1.0.12'den **eski** APK'larda bu kontrol yoktur; o sürümü kullananlara 1.0.12 bir kez elle (WhatsApp'tan

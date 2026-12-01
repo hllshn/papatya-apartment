@@ -2,7 +2,8 @@
 # Papatya — tek komutla yayın: APK + web derler, APK'yı GitHub Releases'a yükler
 # (Firebase ücretsiz planı Hosting'de APK'ya izin vermez), android.json güncelleme
 # bilgisini üretip web ile birlikte Firebase Hosting'e yayınlar.
-# Gerekenler: herkese açık GitHub deposu + `gh auth login` (bir kerelik).
+# Gerekenler: herkese açık GitHub deposu. `gh` girişi varsa APK otomatik yüklenir, yoksa
+# GitHub sayfası açılır ve APK elle sürüklenir.
 #
 #   tool/release.sh "Sürüm notu"            → isteğe bağlı güncelleme ("Yeni sürüm var" penceresi)
 #   tool/release.sh --zorunlu "Sürüm notu"  → zorunlu güncelleme (eski APK açılmaz, önce güncellenir)
@@ -36,7 +37,16 @@ cp build/app/outputs/flutter-apk/app-release.apk "build/$APK_NAME"
 cp build/app/outputs/flutter-apk/app-release.apk build/papatya.apk
 
 # Önce APK yayınlanır, sonra android.json — uygulama güncelleme isterken link hazır olsun
-gh release create "v$VERSION" build/papatya.apk --repo "$REPO" --title "Papatya $VERSION" --notes "${NOTES:-Papatya $VERSION}" --latest
+if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+  gh release create "v$VERSION" build/papatya.apk --repo "$REPO" --title "Papatya $VERSION" --notes "${NOTES:-Papatya $VERSION}" --latest
+else
+  # gh girişi yoksa: GitHub sayfası tarayıcıda açılır, APK elle sürüklenir
+  open "https://github.com/$REPO/releases/new?tag=v$VERSION&title=Papatya%20$VERSION"
+  open -R build/papatya.apk
+  echo "→ Tarayıcıda açılan sayfaya build/papatya.apk dosyasını sürükleyip 'Publish release' deyin."
+  read -r -p "  Yayınladıktan sonra Enter'a basın… " _
+  curl -fsIL "$APK_URL" >/dev/null || { echo "✗ APK linki çalışmıyor: $APK_URL"; exit 1; }
+fi
 
 python3 - "$VERSION" "$BUILD" "$MIN_BUILD" "$APK_URL" "$NOTES" > build/web/android.json <<'PY'
 import json, sys
