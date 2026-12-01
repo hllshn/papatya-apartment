@@ -135,7 +135,7 @@ class ResidentTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = resident;
     // Borç daireye aittir; daireden ayrılmış kişinin satırında gösterilmez
-    final debt = showDebt && r.active ? ledgerFor(ref.watch(ledgersProvider), r.unitId).forViewer(r.type).totalDue : 0;
+    final debt = showDebt && r.active ? ledgerFor(ref.watch(ledgersProvider), r.unitId).totalDue : 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(

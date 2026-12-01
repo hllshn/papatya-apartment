@@ -34,63 +34,66 @@ UnitLedger run(List<Charge> c, List<Payment> p, DateTime now) =>
 void main() {
   setUpAll(() => initializeDateFormatting('tr_TR'));
 
-  group('Malik / kiracı ayrı hesap', () {
+  group('Daire tek hesap, aidat ve demirbaş ayrı kalem', () {
     final oct = DateTime(2026, 10, 1);
+    Payment payFor(int amount, DateTime date, PaymentTarget? t, {ResidentType? party}) =>
+        Payment(id: 'p$amount${date.day}${t?.name}', unitId: 'd02', amount: amount, date: date, target: t, party: party);
 
-    test('kiracı aidatı ödedi, malikin demirbaş borcu ayrı kalır', () {
+    test('500 aidat + 3000 demirbaş, aidat ödendi → demirbaş 3000 olarak kalır', () {
       final l = run(
-        [ch('aidat', 350000, oct, party: tenant), ch('demirbas', 1000000, oct, party: owner, kind: ChargeKind.extra)],
-        [pay(350000, DateTime(2026, 10, 10), party: tenant)],
+        [ch('demirbas', 300000, DateTime(2026, 9, 1), kind: ChargeKind.extra), ch('aidat', 50000, oct)],
+        [payFor(50000, DateTime(2026, 10, 10), PaymentTarget.dues)],
         DateTime(2026, 10, 20),
       );
-      expect(l.party(tenant).totalDue, 0);
-      expect(l.party(owner).totalDue, 1000000);
-      expect(l.totalDue, 1000000);
-      expect(l.hasPartySplit, isTrue);
+      expect(l.dueFor(PaymentTarget.dues), 0);
+      expect(l.charges.singleWhere((c) => c.charge.id == 'demirbas').remaining, 300000);
+      expect(l.totalCharged, 350000);
+      expect(l.principalDue, 300000);
     });
 
-    test('kiracının fazla ödemesi malikin borcunu kapatmaz (kiracı avansı olarak kalır)', () {
+    test('kalemi belirtilmemiş eski ödeme önce aidatı kapatır (demirbaş daha eski olsa bile)', () {
       final l = run(
-        [ch('aidat', 350000, oct, party: tenant), ch('demirbas', 500000, oct, party: owner, kind: ChargeKind.extra)],
-        [pay(500000, DateTime(2026, 10, 10), party: tenant)],
+        [ch('demirbas', 300000, DateTime(2026, 9, 1), kind: ChargeKind.extra), ch('aidat', 50000, oct)],
+        [pay(50000, DateTime(2026, 10, 10))],
         DateTime(2026, 10, 20),
       );
-      expect(l.party(tenant).credit, 150000);
-      expect(l.party(owner).totalDue, 500000);
+      expect(l.dueFor(PaymentTarget.dues), 0);
+      expect(l.charges.singleWhere((c) => c.charge.id == 'demirbas').remaining, 300000);
     });
 
-    test('sakin kendi payını + ortak borcu görür, diğer tarafınkini görmez', () {
+    test('aidat fazlası demirbaşa sayılmaz, sonraki aidata avans olur', () {
       final l = run(
+        [ch('aidat', 50000, oct), ch('demirbas', 300000, oct, kind: ChargeKind.extra), ch('aidat-kasim', 50000, DateTime(2026, 11, 1))],
+        [payFor(80000, DateTime(2026, 10, 10), PaymentTarget.dues)],
+        DateTime(2026, 11, 2),
+      );
+      expect(l.charges.singleWhere((c) => c.charge.id == 'demirbas').remaining, 300000);
+      expect(l.dueFor(PaymentTarget.dues), 20000); // Kasım: 50.000 - 30.000 avans
+    });
+
+    test('malik ve kiracı aynı borcu görür; ödemeyi kim yaparsa yapsın daire borcu düşer', () {
+      final l = run(
+        [ch('aidat', 50000, oct, party: tenant), ch('demirbas', 300000, oct, party: owner, kind: ChargeKind.extra)],
         [
-          ch('aidat', 350000, oct, party: tenant),
-          ch('demirbas', 500000, oct, party: owner, kind: ChargeKind.extra),
-          ch('eski', 100000, DateTime(2026, 9, 1)), // taraf yok → ortak
+          payFor(50000, DateTime(2026, 10, 10), PaymentTarget.dues, party: owner),
+          payFor(100000, DateTime(2026, 10, 12), PaymentTarget.other, party: tenant),
         ],
-        [],
         DateTime(2026, 10, 20),
       );
-      final t = l.forViewer(tenant);
-      expect(t.charges.map((c) => c.charge.id).toSet(), {'aidat', 'eski'});
-      expect(t.principalDue, 450000);
-      final o = l.forViewer(owner);
-      expect(o.charges.map((c) => c.charge.id).toSet(), {'demirbas', 'eski'});
-      expect(l.forViewer(null).charges.length, 3, reason: 'rolü bilinmeyen eski hesap tüm daireyi görür');
+      expect(l.dueFor(PaymentTarget.dues), 0);
+      expect(l.dueFor(PaymentTarget.other), 200000);
+      expect(l.totalDue, 200000);
     });
 
-    test('taraf belirtilmemiş eski kayıtlar eskisi gibi çalışır (ortak hesap)', () {
-      final l = run([ch('a', 350000, oct)], [pay(350000, DateTime(2026, 10, 5))], DateTime(2026, 12, 1));
-      expect(l.totalDue, 0);
-      expect(l.hasPartySplit, isFalse);
-    });
-
-    test('her tarafın gecikme faizi kendi borcundan işler', () {
+    test('gecikme faizi kalem bazında: aidat ödemesi demirbaş faizini kapatmaz', () {
       final l = run(
-        [ch('aidat', 300000, oct, party: tenant), ch('demirbas', 600000, oct, party: owner, kind: ChargeKind.extra)],
-        [pay(300000, DateTime(2026, 10, 10), party: tenant)],
+        [ch('aidat', 300000, oct), ch('demirbas', 600000, oct, kind: ChargeKind.extra)],
+        [payFor(300000, DateTime(2026, 10, 10), PaymentTarget.dues)],
         DateTime(2026, 11, 30), // vade 31 Ekim → 30 gün gecikme
       );
-      expect(l.party(tenant).interestDue, 0);
-      expect(l.party(owner).interestDue, 30000); // 6.000 × %5
+      expect(l.interestByTarget[PaymentTarget.dues], 0);
+      expect(l.interestByTarget[PaymentTarget.other], 30000); // 6.000 × %5
+      expect(l.dueFor(PaymentTarget.other), 630000);
     });
 
     test('aidat sorumlusu: kiracı varsa kiracı, yoksa malik; ayrılan kiracı sayılmaz', () {
@@ -139,7 +142,7 @@ void main() {
     expect(CashSummary.fromMap(c.toMap()), c);
   });
 
-  test('Hatırlatma: tarafın borcu o tarafa gider, ortak borç herkese', () {
+  test('Hatırlatma: daire borcu malik ve kiracının ikisine de gider', () {
     PushUser pu(String uid, ResidentType? type) =>
         PushUser(AppUser(uid: uid, name: uid, email: '', status: UserStatus.approved, unitId: 'd02', residentType: type), ['t-$uid']);
     final plans = planReminders(
@@ -154,17 +157,12 @@ void main() {
       payments: const [],
       now: DateTime(2026, 11, 1, 10),
     );
-    final overdue = plans.where((p) => p.kind == ReminderKind.overdue).toList();
-    expect(overdue.length, 2);
-    final t = overdue.singleWhere((p) => p.key.contains('_tenant_'));
-    expect(t.recipients.map((r) => r.uid).toSet(), {'kiraci', 'eski'});
-    expect(t.body, contains('kiracı payı'));
-    expect(t.body, contains('3.505,83 ₺'));
-    final o = overdue.singleWhere((p) => p.key.contains('_owner_'));
-    expect(o.recipients.map((r) => r.uid).toSet(), {'malik', 'eski'});
+    final o = plans.singleWhere((p) => p.kind == ReminderKind.overdue);
+    expect(o.recipients.map((r) => r.uid).toSet(), {'malik', 'kiraci', 'eski'});
+    expect(o.body, contains('Daire 2 için'));
   });
 
-  testWidgets('Daire detayı: malik/kiracı kartları ve "Ödendi olarak işaretle"', (tester) async {
+  testWidgets('Daire detayı: borç kalemleri ve "Ödendi olarak işaretle"', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
@@ -196,34 +194,31 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mehmet Kaya').first);
     await tester.pumpAndSettle();
-    expect(find.text('Malik / Kiracı Borç Durumu'), findsOneWidget);
-    expect(find.textContaining('Kiracı · Can Yılmaz'), findsOneWidget);
+    expect(find.text('Borç Kalemleri'), findsOneWidget);
 
-    final ownerBefore = ledgerFor(c.read(ledgersProvider), 'd02').party(owner).totalDue;
-    expect(ownerBefore, 120000);
+    final before = ledgerFor(c.read(ledgersProvider), 'd02').dueFor(PaymentTarget.other);
+    expect(before, 120000);
 
     // Demirbaş borcunun menüsünden "Ödendi olarak işaretle" → ödeme formu malik adına dolu gelir
     await tester.scrollUntilVisible(find.text('Çatı demirbaş payı'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     final tile = find.ancestor(of: find.text('Çatı demirbaş payı'), matching: find.byType(ChargeTile));
-    expect(find.descendant(of: tile, matching: find.text('Sorumlu: Malik')), findsOneWidget);
     await tester.tap(find.descendant(of: tile, matching: find.byTooltip('Borç işlemleri')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('✓  Ödendi olarak işaretle'));
     await tester.pumpAndSettle();
     expect(find.text('Ödeme Al'), findsWidgets);
     expect(find.textContaining('uygulama dışında ödendi'), findsOneWidget);
-    expect(find.textContaining('Ödeme yalnızca malik borçlarına sayılır'), findsOneWidget);
+    expect(find.textContaining('Ödeme yalnızca demirbaş / ek ödeme borçlarına sayılır'), findsOneWidget);
     await tester.ensureVisible(find.text('Ödemeyi Kaydet'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ödemeyi Kaydet'));
     await tester.pumpAndSettle();
 
     final l = ledgerFor(c.read(ledgersProvider), 'd02');
-    expect(l.party(owner).totalDue, 0);
+    expect(l.dueFor(PaymentTarget.other), 0);
     final p = (await repo.payments(unitId: 'd02').first).firstWhere((p) => p.note.contains('uygulama dışında'));
-    expect(p.party, owner);
+    expect(p.target, PaymentTarget.other);
     expect(p.amount, 120000);
-    expect(p.payerName, 'Mehmet Kaya');
   });
 }

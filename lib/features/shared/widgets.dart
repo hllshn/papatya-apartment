@@ -525,3 +525,25 @@ Resident? primaryResident(List<Resident> all, String unitId) {
     ..sort((a, b) => a.type == b.type ? 0 : (a.type == ResidentType.tenant ? -1 : 1));
   return list.isEmpty ? null : list.first; // kiracı varsa önce kiracı (oturan kişi)
 }
+
+/// Ödemenin hangi kaleme sayılacağı: Aidat / Demirbaş & Ek Ödeme
+class TargetSelector extends StatelessWidget {
+  const TargetSelector({super.key, required this.value, required this.onChanged, this.label = 'Ödeme ne için?'});
+  final PaymentTarget value;
+  final ValueChanged<PaymentTarget> onChanged;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, children: [
+          for (final t in PaymentTarget.values)
+            ChoiceChip(
+              label: Text(t.label),
+              avatar: Icon(t == PaymentTarget.dues ? Icons.calendar_month_outlined : Icons.construction_outlined, size: 16),
+              selected: value == t,
+              onSelected: (_) => onChanged(t),
+            ),
+        ]),
+      ]);
+}

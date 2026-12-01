@@ -78,10 +78,10 @@ List<ReminderPlan> planReminders({
   final plans = <ReminderPlan>[];
   final approved = users.where((u) => u.user.isApproved).toList();
 
-  /// Taraf borcu → o taraf (rolü bilinmeyen eski hesaplar da dahil); ortak borç → dairedeki herkes
-  List<ReminderRecipient> recipientsFor(String unitId, ResidentType? party) => [
+  /// Dairedeki herkes (malik ve kiracı)
+  List<ReminderRecipient> recipientsFor(String unitId) => [
         for (final u in approved)
-          if (u.user.unitId == unitId && (party == null || u.user.residentType == null || u.user.residentType == party))
+          if (u.user.unitId == unitId)
             ReminderRecipient(u.user.uid, u.tokens),
       ];
 
@@ -103,42 +103,36 @@ List<ReminderPlan> planReminders({
       if (unitLedger.maxOverdueDays == 1) newlyOverdue++;
     }
 
-    for (final entry in unitLedger.byParty.entries) {
-      final party = entry.key;
-      final l = entry.value;
-      if (!l.hasDebt) continue;
-      final tag = party == null ? '' : '_${party.name}';
-      final who = party == null ? '' : ' (${party.label.toLowerCase()} payı)';
-
-      final late = l.maxOverdueDays;
-      if (late > 0) {
-        if ((late - 1) % 7 == 0) {
-          final interest = l.interestDue > 0 ? ' (gecikme faizi ${formatTL(l.interestDue)} dahil)' : '';
-          plans.add(ReminderPlan(
-            key: 'overdue_${unit.id}${tag}_$today',
-            kind: ReminderKind.overdue,
-            unitId: unit.id,
-            title: late == 1 ? 'Aidat ödeme süresi doldu' : 'Gecikmiş aidat borcu ($late gün)',
-            body: 'Daire ${unit.no}$who için ${formatTL(l.totalDue)} borcunuz bulunuyor$interest. '
-                'IBAN: ${settings.ibanGrouped}',
-            recipients: recipientsFor(unit.id, party),
-          ));
-        }
-        continue;
-      }
-
-      final next = l.nextDueDate;
-      if (next != null && daysBetween(now, next) == 3) {
+    // Daire tek hesap: malik ve kiracı aynı hatırlatmayı alır
+    final l = unitLedger;
+    final late = l.maxOverdueDays;
+    if (late > 0) {
+      if ((late - 1) % 7 == 0) {
+        final interest = l.interestDue > 0 ? ' (gecikme faizi ${formatTL(l.interestDue)} dahil)' : '';
         plans.add(ReminderPlan(
-          key: 'upcoming_${unit.id}${tag}_$today',
-          kind: ReminderKind.upcoming,
+          key: 'overdue_${unit.id}_$today',
+          kind: ReminderKind.overdue,
           unitId: unit.id,
-          title: 'Aidat son ödeme tarihi yaklaşıyor',
-          body: 'Daire ${unit.no}$who: ${formatTL(l.totalDue)} — son gün ${fmtDateShort(next)}. '
-              'Gecikmede aylık %${(settings.monthlyInterestRate * 100).toStringAsFixed(0)} faiz uygulanır.',
-          recipients: recipientsFor(unit.id, party),
+          title: late == 1 ? 'Aidat ödeme süresi doldu' : 'Gecikmiş aidat borcu ($late gün)',
+          body: 'Daire ${unit.no} için ${formatTL(l.totalDue)} borcunuz bulunuyor$interest. '
+              'IBAN: ${settings.ibanGrouped}',
+          recipients: recipientsFor(unit.id),
         ));
       }
+      continue;
+    }
+
+    final next = l.nextDueDate;
+    if (next != null && daysBetween(now, next) == 3) {
+      plans.add(ReminderPlan(
+        key: 'upcoming_${unit.id}_$today',
+        kind: ReminderKind.upcoming,
+        unitId: unit.id,
+        title: 'Aidat son ödeme tarihi yaklaşıyor',
+        body: 'Daire ${unit.no}: ${formatTL(l.totalDue)} — son gün ${fmtDateShort(next)}. '
+            'Gecikmede aylık %${(settings.monthlyInterestRate * 100).toStringAsFixed(0)} faiz uygulanır.',
+        recipients: recipientsFor(unit.id),
+      ));
     }
   }
 

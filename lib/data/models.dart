@@ -276,6 +276,17 @@ extension ChargeKindLabel on ChargeKind {
         ChargeKind.extra => 'Ek Ödeme',
         ChargeKind.other => 'Diğer Borç',
       };
+
+  /// Bu borç hangi ödeme kalemine girer (aidat / demirbaş & diğer)
+  PaymentTarget get target => this == ChargeKind.dues ? PaymentTarget.dues : PaymentTarget.other;
+}
+
+/// Ödemenin hangi borç kalemine sayılacağı. Aidat ile demirbaş/ek ödemeler ayrı hesaplardır:
+/// aidat ödemesi demirbaş borcunu düşmez, tersi de geçerli.
+enum PaymentTarget { dues, other }
+
+extension PaymentTargetLabel on PaymentTarget {
+  String get label => this == PaymentTarget.dues ? 'Aidat' : 'Demirbaş / Ek Ödeme';
 }
 
 class Charge {
@@ -378,6 +389,9 @@ class Payment {
   final List<String> attachmentIds;
   final String? noticeId;
 
+  /// Hangi kaleme sayılır. null → eski kayıt: önce aidat, sonra diğer borçlar
+  final PaymentTarget? target;
+
   /// Ödeyen taraf: malik / kiracı. null → ortak (daire geneli, eski kayıtlar)
   final ResidentType? party;
   final DateTime? createdAt;
@@ -392,6 +406,7 @@ class Payment {
     this.note = '',
     this.attachmentIds = const [],
     this.noticeId,
+    this.target,
     this.party,
     this.createdAt,
   });
@@ -406,6 +421,7 @@ class Payment {
         note: m['note'] ?? '',
         attachmentIds: readStrings(m['attachmentIds']),
         noticeId: m['noticeId'],
+        target: _enumOrNull(PaymentTarget.values, m['target']),
         party: _enumOrNull(ResidentType.values, m['party']),
         createdAt: readDate(m['createdAt']),
       );
@@ -419,6 +435,7 @@ class Payment {
         'note': note,
         'attachmentIds': attachmentIds,
         'noticeId': noticeId,
+        'target': target?.name,
         'party': party?.name,
         'createdAt': createdAt,
       };
@@ -585,6 +602,7 @@ class PaymentNotice {
   final List<String> attachmentIds;
   final NoticeStatus status;
   final String reason;
+  final PaymentTarget? target;
   final DateTime? createdAt;
 
   const PaymentNotice({
@@ -598,6 +616,7 @@ class PaymentNotice {
     this.attachmentIds = const [],
     this.status = NoticeStatus.pending,
     this.reason = '',
+    this.target,
     this.createdAt,
   });
 
@@ -612,6 +631,7 @@ class PaymentNotice {
         attachmentIds: readStrings(m['attachmentIds']),
         status: _enum(NoticeStatus.values, m['status'], NoticeStatus.pending),
         reason: m['reason'] ?? '',
+        target: _enumOrNull(PaymentTarget.values, m['target']),
         createdAt: readDate(m['createdAt']),
       );
 
@@ -625,6 +645,7 @@ class PaymentNotice {
         'attachmentIds': attachmentIds,
         'status': status.name,
         'reason': reason,
+        'target': target?.name,
         'createdAt': createdAt,
       };
 }

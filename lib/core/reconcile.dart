@@ -25,6 +25,7 @@ List<Payment> missingNoticePayments({
           note: n.note,
           attachmentIds: n.attachmentIds,
           noticeId: n.id,
+          target: n.target,
           party: users.where((u) => u.uid == n.uid).firstOrNull?.residentType,
         ),
   ];

@@ -196,7 +196,7 @@ class PanelScreen extends ConsumerWidget {
                             label: const Text('Hatırlat'),
                             onPressed: r == null
                                 ? null
-                                : () => openWhatsApp(context, r.phone, text: debtReminderText(s: s, unit: u, name: r.name, ledger: l.forViewer(r.type))),
+                                : () => openWhatsApp(context, r.phone, text: debtReminderText(s: s, unit: u, name: r.name, ledger: l)),
                           ),
                         ),
                       ]),

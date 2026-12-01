@@ -171,12 +171,12 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       context,
       SheetScaffold(
         title: 'Borç Hatırlat',
-        subtitle: 'Her kişiye kendi borcu ve IBAN bilgisi gider',
+        subtitle: 'Her kişiye dairenin borcu ve IBAN bilgisi gider',
         icon: Icons.notifications_active,
         iconColor: AppColors.red,
         children: [
           for (final u in units)
-            for (final r in residents.where((r) => r.unitId == u.id && r.active && ledgerFor(ledgers, u.id).forViewer(r.type).overdueCharges.isNotEmpty))
+            for (final r in residents.where((r) => r.unitId == u.id && r.active && ledgerFor(ledgers, u.id).overdueCharges.isNotEmpty))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: AppCard(
@@ -185,7 +185,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Daire ${u.no} • ${r.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${r.type.label}: ${formatTL(ledgerFor(ledgers, u.id).forViewer(r.type).totalDue)} • ${ledgerFor(ledgers, u.id).forViewer(r.type).maxOverdueDays} gün gecikme',
+                        Text('${r.type.label}: ${formatTL(ledgerFor(ledgers, u.id).totalDue)} • ${ledgerFor(ledgers, u.id).maxOverdueDays} gün gecikme',
                             style: const TextStyle(color: AppColors.red, fontSize: 13)),
                       ]),
                     ),
@@ -194,7 +194,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                       icon: const Icon(Icons.chat, size: 18),
                       label: const Text('Gönder'),
                       onPressed: () => openWhatsApp(context, r.phone,
-                          text: debtReminderText(s: s, unit: u, name: r.name, ledger: ledgerFor(ledgers, u.id).forViewer(r.type))),
+                          text: debtReminderText(s: s, unit: u, name: r.name, ledger: ledgerFor(ledgers, u.id))),
                     ),
                   ]),
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/contact.dart';
 import '../../core/dates.dart';
+import '../../core/ledger.dart';
 import '../../core/money.dart';
 import '../../core/notifications.dart';
 import '../../core/theme.dart';
@@ -29,7 +30,7 @@ class _ResidentShellState extends ConsumerState<ResidentShell> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider)!;
-    ref.listen(ledgersProvider, (_, next) => ReminderService.instance.syncResident(ledgerFor(next, me.unitId!).forViewer(me.residentType)));
+    ref.listen(ledgersProvider, (_, next) => ReminderService.instance.syncResident(ledgerFor(next, me.unitId!)));
     final pages = [
       _HomeTab(onNavigate: (i) => setState(() => _index = i)),
       const _DebtTab(),
@@ -66,7 +67,7 @@ class _HomeTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider)!;
     final s = ref.watch(settingsValueProvider);
-    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!).forViewer(me.residentType);
+    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!);
     final news = ref.watch(announcementsProvider).value ?? const [];
     final notices = ref.watch(noticesProvider).value ?? const [];
     final pendingNotice = notices.where((n) => n.status == NoticeStatus.pending).firstOrNull;
@@ -113,7 +114,7 @@ class _HomeTab extends ConsumerWidget {
                 style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                 icon: const Icon(Icons.upload_file),
                 label: const Text('Ödeme Bildir'),
-                onPressed: () => showNoticeSheet(context, ledger.totalDue),
+                onPressed: () => showNoticeSheet(context),
               ),
             ),
             const SizedBox(width: 8),
@@ -147,7 +148,7 @@ class _DebtTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider)!;
     final s = ref.watch(settingsValueProvider);
-    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!).forViewer(me.residentType);
+    final ledger = ledgerFor(ref.watch(ledgersProvider), me.unitId!);
     // Malik ve kiracı dairenin tüm ödemelerini aynı şekilde görür
     final payments = [...ref.watch(paymentsProvider).value ?? const <Payment>[]]..sort((a, b) => b.date.compareTo(a.date));
     final notices = [...ref.watch(noticesProvider).value ?? const <PaymentNotice>[]]..sort((a, b) => b.date.compareTo(a.date));
@@ -162,7 +163,7 @@ class _DebtTab extends ConsumerWidget {
         foregroundColor: Colors.white,
         icon: const Icon(Icons.upload_file),
         label: const Text('Ödedim, Bildir'),
-        onPressed: () => showNoticeSheet(context, ledger.totalDue),
+        onPressed: () => showNoticeSheet(context),
       ),
       body: Constrained(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
@@ -355,22 +356,30 @@ class _ProfileTab extends ConsumerWidget {
 
 // ============================================================== Ödeme bildirimi
 
-Future<void> showNoticeSheet(BuildContext context, int suggested) => showAppSheet(context, _NoticeForm(suggested: suggested));
+Future<void> showNoticeSheet(BuildContext context) => showAppSheet(context, const _NoticeForm());
 
 class _NoticeForm extends ConsumerStatefulWidget {
-  const _NoticeForm({required this.suggested});
-  final int suggested;
+  const _NoticeForm();
   @override
   ConsumerState<_NoticeForm> createState() => _NoticeFormState();
 }
 
 class _NoticeFormState extends ConsumerState<_NoticeForm> {
   final _form = GlobalKey<FormState>();
-  late final _amount = TextEditingController(text: widget.suggested > 0 ? formatTL(widget.suggested, symbol: false) : '');
   final _note = TextEditingController();
   DateTime _date = DateTime.now();
   List<AttachmentDraft> _files = [];
   bool _busy = false;
+  late PaymentTarget _target = _ledger.suggestedTarget;
+  late final _amount = TextEditingController(text: _ledger.dueFor(_target) > 0 ? formatTL(_ledger.dueFor(_target), symbol: false) : '');
+
+  UnitLedger get _ledger => ledgerFor(ref.read(ledgersProvider), ref.read(meProvider)!.unitId!);
+
+  void _setTarget(PaymentTarget t) => setState(() {
+        _target = t;
+        final d = _ledger.dueFor(t);
+        _amount.text = d > 0 ? formatTL(d, symbol: false) : '';
+      });
 
   @override
   Widget build(BuildContext context) => SheetScaffold(
@@ -384,6 +393,8 @@ class _NoticeFormState extends ConsumerState<_NoticeForm> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const IbanCard(compact: true),
               const SizedBox(height: 16),
+              TargetSelector(value: _target, onChanged: _setTarget),
+              const SizedBox(height: 12),
               MoneyField(controller: _amount, label: 'Ödediğiniz tutar (₺)'),
               const SizedBox(height: 12),
               DateField(label: 'Ödeme tarihi', value: _date, onChanged: (d) => setState(() => _date = d)),
@@ -423,6 +434,7 @@ class _NoticeFormState extends ConsumerState<_NoticeForm> {
         date: _date,
         note: _note.text.trim(),
         attachmentIds: ids,
+        target: _target,
         createdAt: DateTime.now(),
       ));
     }, success: 'Bildiriminiz yöneticiye iletildi');

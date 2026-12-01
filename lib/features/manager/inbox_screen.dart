@@ -9,7 +9,6 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../shared/attachments.dart';
-import 'forms.dart' show PartySelector;
 import '../shared/widgets.dart';
 
 /// Yönetici onay kutusu: yeni kayıtlar + dekontlu ödeme bildirimleri + yetkiler
@@ -245,18 +244,16 @@ class _NoticeCard extends ConsumerStatefulWidget {
 }
 
 class _NoticeCardState extends ConsumerState<_NoticeCard> {
-  ResidentType? _party;
-  bool _partyChosen = false;
+  PaymentTarget? _target;
 
   @override
   Widget build(BuildContext context) {
     final n = widget.notice;
     final unitNo = widget.unitNo;
     final repo = ref.read(repositoryProvider);
-    // Varsayılan: bildirimi gönderen kişinin tarafı (malik/kiracı)
-    final sender = (ref.watch(usersProvider).value ?? const <AppUser>[]).where((u) => u.uid == n.uid).firstOrNull;
-    final party = _partyChosen ? _party : sender?.residentType;
     final ledger = ledgerFor(ref.watch(ledgersProvider), n.unitId);
+    // Varsayılan: sakinin bildirimde seçtiği kalem; eski bildirimlerde borca göre tahmin
+    final target = _target ?? n.target ?? ledger.suggestedTarget;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -277,19 +274,15 @@ class _NoticeCardState extends ConsumerState<_NoticeCard> {
           if (n.attachmentIds.isEmpty)
             const Padding(padding: EdgeInsets.only(top: 8), child: Text('Dekont eklenmemiş', style: TextStyle(color: AppColors.orange, fontSize: 13))),
           const SizedBox(height: 12),
-          PartySelector(
-            value: party,
+          TargetSelector(
+            value: target,
             label: 'Hangi borca sayılsın?',
-            onChanged: (p) => setState(() {
-              _party = p;
-              _partyChosen = true;
-            }),
+            onChanged: (t) => setState(() => _target = t),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Daire $unitNo güncel borç: ${partyLabel(party)} ${formatTL(ledger.forViewer(party).totalDue)}'
-              '${party != null ? ' (ortak borçlar dahil)' : ''}',
+              'Daire $unitNo güncel ${target.label.toLowerCase()} borcu: ${formatTL(ledger.dueFor(target))}',
               style: const TextStyle(color: AppColors.muted, fontSize: 12),
             ),
           ),
@@ -327,7 +320,7 @@ class _NoticeCardState extends ConsumerState<_NoticeCard> {
                       note: n.note,
                       attachmentIds: n.attachmentIds,
                       noticeId: n.id,
-                      party: party,
+                      target: target,
                     ),
                   ),
                   success: 'Ödeme daireye işlendi',

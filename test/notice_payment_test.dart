@@ -30,23 +30,21 @@ UnitLedger run(List<Charge> c, List<Payment> p) => computeUnitLedger(
 void main() {
   setUpAll(() => initializeDateFormatting('tr_TR'));
 
-  group('Taraf ödemesi ortak borcu kapatır', () {
-    test('canlıdaki durum: ortak aidat + kiracı ödemesi → borç kapanır', () {
+  group('Kimin ödediği fark etmez', () {
+    test('kiracının ödemesi daire aidatını kapatır', () {
       final l = run([novDues], [Payment(id: 'p', unitId: 'd05', amount: 50000, date: DateTime(2026, 11, 8), party: tenant)]);
       expect(l.totalDue, 0);
-      expect(l.party(null).charges.single.isPaid, isTrue);
-      expect(l.party(tenant).credit, 0, reason: 'aktarılan tutar avans olarak çift sayılmamalı');
-      expect(l.forViewer(tenant).totalDue, 0, reason: 'kiracı kendi ekranında borçsuz görmeli');
+      expect(l.charges.single.isPaid, isTrue);
+      expect(l.credit, 0);
     });
 
-    test('fazlası sahibine avans olarak döner', () {
+    test('fazlası daireye avans olur', () {
       final l = run([novDues], [Payment(id: 'p', unitId: 'd05', amount: 70000, date: DateTime(2026, 11, 8), party: tenant)]);
       expect(l.totalDue, 0);
-      expect(l.party(tenant).credit, 20000);
       expect(l.credit, 20000);
     });
 
-    test('önce kendi borcu, sonra ortak borç kapanır', () {
+    test('malik ödemesi kiracıya yazılmış borcu da kapatır', () {
       final own = Charge(
         id: 'k',
         unitId: 'd05',
@@ -57,25 +55,10 @@ void main() {
         dueDate: DateTime(2026, 12, 1),
         party: tenant,
       );
-      final l = run([novDues, own], [Payment(id: 'p', unitId: 'd05', amount: 40000, date: DateTime(2026, 11, 8), party: tenant)]);
-      expect(l.party(tenant).totalDue, 0);
-      expect(l.party(null).totalDue, 40000); // 50.000 - 10.000 aktarım
-    });
-
-    test('malik ödemesi kiracının kendi borcunu kapatmaz', () {
-      final own = Charge(
-        id: 'k',
-        unitId: 'd05',
-        kind: ChargeKind.other,
-        title: 'Kiracı borcu',
-        amount: 30000,
-        issueDate: DateTime(2026, 11, 1),
-        dueDate: DateTime(2026, 12, 1),
-        party: tenant,
-      );
-      final l = run([own], [Payment(id: 'p', unitId: 'd05', amount: 30000, date: DateTime(2026, 11, 8), party: owner)]);
-      expect(l.party(tenant).totalDue, 30000);
-      expect(l.party(owner).credit, 30000);
+      final l = run([own], [
+        Payment(id: 'p', unitId: 'd05', amount: 30000, date: DateTime(2026, 11, 8), party: owner, target: PaymentTarget.other),
+      ]);
+      expect(l.totalDue, 0);
     });
   });
 
