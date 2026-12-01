@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/notifications.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
+import 'core/update_check.dart';
 import 'data/demo_repository.dart';
 import 'data/firestore_repository.dart';
 import 'data/providers.dart';
@@ -57,6 +58,6 @@ class PapatyaApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: const AuthGate(),
+        home: const UpdateGate(child: AuthGate()),
       );
 }

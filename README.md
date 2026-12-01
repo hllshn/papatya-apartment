@@ -23,9 +23,11 @@
 olarak işler (oran ayarlardan değiştirilebilir veya kapatılabilir). Hesap kuralları
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) dosyasında anlatılıyor.
 
-**Aidat kimden istenir:** Malik ve kiracı borçları ayrı takip edilir. Dairede aktif kiracı varsa aylık aidat
-**yalnızca kiracıya** yazılır, malik bu borcu kendi ekranında görmez; kiracı yoksa malike yazılır. Ek ödeme ve
-demirbaş gibi borçlar yönetici tarafından malike, kiracıya veya ortak olarak yansıtılabilir.
+**Daire tek hesaptır:** Malik ve kiracı dairenin **aynı borcunu** görür; ödemeyi herhangi biri yapabilir,
+daire borcundan düşer. Hatırlatmalar dairedeki herkese gider.
+
+**Aidat ve demirbaş ayrı kalemdir:** Her ödeme *Aidat* veya *Demirbaş / Ek Ödeme* olarak işaretlenir ve yalnızca
+o kalemin borcunu düşer (ör. 500 ₺ aidat + 3.000 ₺ demirbaş; aidat ödenince demirbaş 3.000 ₺ olarak kalır).
 
 **Yönetici muafiyeti:** Yöneticinin oturduğu daireye aylık aidat yazılmaz (ek ödeme / demirbaş yansır).
 **Ayarlar → Yönetici aylık aidattan muaf** ile kapatılabilir.
@@ -88,10 +90,39 @@ Bundan sonra diğer yöneticileri uygulamadan atayabilirsiniz: **Onaylar → Hes
 
 | Platform | Komut | Not |
 |---|---|---|
-| Android APK | `flutter build apk --release` | `build/app/outputs/flutter-apk/app-release.apk` dosyası WhatsApp'tan paylaşılıp kurulabilir |
+| Android APK | `tool/release.sh "not"` | APK GitHub Releases'a, web Firebase'e yayınlanır (aşağıya bakın) |
 | Play Store | `flutter build appbundle` | Bir kerelik 25$ geliştirici hesabı gerekir. Önce kendi imza anahtarınızı tanımlayın |
 | Web | `flutter build web && firebase deploy --only hosting` | Ücretsiz `https://<proje-id>.web.app` adresi |
 | iOS | `flutter build ipa` | Mac'te **Xcode** ve Apple geliştirici hesabı (99$/yıl) gerekir |
+
+### Android APK güncellemeleri (uygulama içi güncelleme uyarısı)
+
+APK Play Store'dan gelmediği için telefonlarda **kendiliğinden güncellenmez**. Web sürümü ise deploy
+edildiği anda herkeste günceldir. İki taraf da aynı Firebase verisini kullanır; değişen yalnızca
+hesaplama/ekran kodudur. Bu yüzden eski APK'yı kullananlar düzeltmeleri göremez.
+
+Çözüm (1.0.12'den itibaren): uygulama açılışta `https://papatya-apt.web.app/android.json` dosyasını okur
+ve kurulu sürümü (`pubspec.yaml` → `+build` numarası) karşılaştırır:
+
+| Durum | Ne olur |
+|---|---|
+| Kurulu build < `minBuild` | **Güncelleme gerekli** ekranı — uygulama güncellenmeden açılmaz |
+| Kurulu build < `build` | "Yeni sürüm var" penceresi — *Sonra* denebilir |
+| Güncel / web / iOS / internet yok | Hiçbir şey gösterilmez |
+
+"Güncelle" butonu APK'yı GitHub Releases'tan indirir
+(`https://github.com/hllshn/papatya-apartment/releases/latest/download/papatya.apk` — Firebase'in ücretsiz
+Spark planı Hosting'de APK dosyasına izin vermediği için). Depo bu yüzden **herkese açık** olmalıdır; sakin dosyayı açıp **Yükle**'ye dokunur, veriler silinmez.
+APK her zaman `android/release-key.jks` ile imzalanmalıdır (anahtar değişirse eski sürümün üstüne kurulmaz).
+
+**Yeni sürüm yayınlama:**
+1. `pubspec.yaml` → `version` satırını artırın (ör. `1.0.12+13` → `1.0.13+14`).
+2. `tool/release.sh "Kısa sürüm notu"` — testler, APK, web derlenir; APK GitHub Release olarak, web ve
+   `android.json` Firebase Hosting'e yüklenir. (Bir kerelik: `brew install gh && gh auth login`.)
+3. Borç hesabını etkileyen kritik düzeltmelerde: `tool/release.sh --zorunlu "Sürüm notu"` → eski APK'lar güncellenmeden açılmaz.
+
+Not: 1.0.12'den **eski** APK'larda bu kontrol yoktur; o sürümü kullananlara 1.0.12 bir kez elle (WhatsApp'tan
+link/dosya ile) kurdurulmalıdır. Sonraki tüm güncellemeler uygulama içinden gelir.
 
 ## Testler
 ```bash
@@ -120,7 +151,7 @@ Uygulama kapalı olsa bile her sabah **10:00'da** GitHub Actions üzerinde `tool
 **Kurulum (bir kerelik):**
 1. Firebase Console → Proje ayarları → **Hizmet hesapları** → "Yeni özel anahtar oluştur" (JSON iner).
    Bu dosya tam yetkili bir anahtardır: kimseyle paylaşmayın, depoya eklemeyin (`.gitignore` engeller).
-2. GitHub'da **özel (private)** bir depo açıp projeyi yükleyin.
+2. GitHub'da bir depo açıp (APK güncellemeleri için herkese açık olmalı) projeyi yükleyin.
 3. Depo → Settings → Secrets and variables → Actions → **New repository secret**:
    ad `FIREBASE_SERVICE_ACCOUNT`, değer JSON dosyasının tamamı.
 4. Actions → "Borç hatırlatma" → **Run workflow** (`dry-run` seçerek önce deneyin).

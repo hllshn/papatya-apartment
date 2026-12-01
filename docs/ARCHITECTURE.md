@@ -53,8 +53,10 @@ Para alanları **kuruş (int)** olarak tutulur.
 1. Faiz **hiçbir yerde saklanmaz**. Her açılışta tahakkuk ve ödemelerden yeniden hesaplanır, bu yüzden tutarsızlık oluşmaz.
 2. Aidat ayın 1'inde kesilir; **son ödeme = kesim + `paymentTermDays` (varsayılan 30 gün)**.
 3. Vadesi geçen kalan anaparaya **basit faiz** işler: `kalan × aylık oran / 30 × gecikme günü`.
-4. Ödemeler sırayla şuraya uygulanır: **en eski vadeli anapara (FIFO) → birikmiş faiz → avans**.
-   Avans, sonraki tahakkuklara otomatik uygulanır.
+4. Daire tek hesaptır (malik/kiracı ayrımı yok). Aidat ile demirbaş/ek ödeme/diğer borçlar **ayrı kalemdir**
+   (`PaymentTarget`): ödeme yalnızca kendi kaleminde **en eski vadeli anapara (FIFO) → o kalemin faizi → avans**
+   sırasıyla uygulanır; avans aynı kalemin sonraki tahakkuklarına geçer. Kalemi olmayan eski ödemeler önce aidata,
+   sonra diğer borçlara sayılır.
 5. Geç ödenen anaparanın faizi ödeme anında *kesinleşir* ve borç olarak kalır. Ana parayı ödeyen
    kişinin faizi kendiliğinden silinmez.
 6. Yönetici faizi silebilir (`interestFree`) veya "Borç Silme / İndirim" kaydıyla borcu düşebilir.
