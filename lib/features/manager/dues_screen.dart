@@ -68,6 +68,12 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       collected += st.paid > st.charge.amount ? st.charge.amount : st.paid;
     }
     final hasDues = paid + unpaid > 0;
+    // Tüm dairelerin toplam alacağı: geçmiş aylar, demirbaş/ek ödemeler ve faiz dahil
+    final all = [for (final u in units) ledgerFor(ledgers, u.id)];
+    int sumOf(int Function(UnitLedger) f) => all.fold(0, (t, l) => t + f(l));
+    final totalDue = sumOf((l) => l.totalDue);
+    final duesDue = sumOf((l) => l.dueFor(PaymentTarget.dues));
+    final otherDue = sumOf((l) => l.dueFor(PaymentTarget.other));
     final overdueUnits = units.where((u) => ledgerFor(ledgers, u.id).overdueCharges.isNotEmpty).toList();
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
@@ -80,8 +86,21 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
         const SizedBox(width: 8),
         Expanded(child: _MiniStat('Tahsilat', formatTL(collected), AppColors.blue)),
         const SizedBox(width: 8),
-        Expanded(child: _MiniStat('Kalan', formatTL(outstanding), AppColors.orange)),
+        Expanded(child: _MiniStat('Bu ay kalan', formatTL(outstanding), AppColors.orange)),
       ]),
+      const SizedBox(height: 8),
+      AppCard(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Expanded(child: Text('Toplam kalan borç', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+            Text(formatTL(totalDue), style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w800, fontSize: 18)),
+          ]),
+          const SizedBox(height: 2),
+          Text('Tüm daireler, geçmiş aylar dahil • Aidat ${formatTL(duesDue)} • Demirbaş ${formatTL(otherDue)}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+        ]),
+      ),
       const SizedBox(height: 12),
       if (!hasDues)
         AppCard(
@@ -214,7 +233,7 @@ class _MiniStat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         child: Column(children: [
           FittedBox(child: Text(value, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 17))),
-          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          FittedBox(child: Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12))),
         ]),
       );
 }
