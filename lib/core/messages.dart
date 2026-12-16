@@ -39,13 +39,80 @@ String debtReminderText({
   return b.toString();
 }
 
+/// Aylık raporda bir dairenin aidat durumu: seçili ay + diğer ayların kalan aidatı + gecikme faizi
+class DuesCardRow {
+  const DuesCardRow({
+    required this.unitNo,
+    required this.name,
+    this.amount = 0,
+    this.paid = 0,
+    this.otherMonths = const [],
+    this.otherMonthsDue = 0,
+    this.interest = 0,
+    this.overdueDays = 0,
+  });
+  final int unitNo;
+  final String name;
+  final int amount; // seçili ayın aidatı (kuruş), aidat yazılmadıysa 0
+  final int paid; // seçili aya ödenen
+  final List<String> otherMonths; // borcu kalan diğer aylar ("Ekim", "Kasım")
+  final int otherMonthsDue; // diğer ayların kalan aidatı
+  final int interest; // aidat gecikme faizi (kesinleşmiş + işleyen, ödenmemiş)
+  final int overdueDays; // en eski gecikme
+
+  bool get hasCharge => amount > 0;
+  int get remaining => hasCharge && paid < amount ? amount - paid : 0; // seçili ay
+  bool get isPaid => remaining == 0; // seçili ay ödendi (veya aidat yok)
+  int get totalDue => remaining + otherMonthsDue + interest;
+  bool get hasDebt => totalDue > 0;
+}
+
 /// Bir dairenin açık demirbaş / ek ödeme borcu (aidat dışı kalemler)
 class OtherDebtRow {
-  const OtherDebtRow({required this.unitNo, required this.name, required this.titles, required this.amount});
+  const OtherDebtRow(
+      {required this.unitNo, required this.name, required this.titles, required this.amount, this.interest = 0, this.overdueDays = 0});
   final int unitNo;
   final String name;
   final List<String> titles; // açık kalemlerin adları
-  final int amount; // kalan + gecikme tazminatı (kuruş)
+  final int amount; // kalan anapara + gecikme faizi (kuruş)
+  final int interest; // bunun gecikme faizi kısmı
+  final int overdueDays;
+}
+
+int _maxOverdue(UnitLedger l, PaymentTarget t) =>
+    l.charges.where((c) => c.target == t).fold(0, (m, c) => c.overdueDays(l.now) > m ? c.overdueDays(l.now) : m);
+
+/// "2026-11" → "Kasım" (seçili yılla aynıysa), değilse "Kasım 2025"
+String _monthName(String period, String selected) =>
+    period.substring(0, 4) == selected.substring(0, 4) ? periodLabel(period).split(' ').first : periodLabel(period);
+
+/// Rapordaki daire satırları: seçili ayın aidatı yazılmış ya da aidat borcu/faizi olan daireler
+List<DuesCardRow> duesReportRows({
+  required String period,
+  required List<Unit> units,
+  required Map<String, UnitLedger> ledgers,
+  required String Function(String unitId) nameOf,
+}) {
+  final out = <DuesCardRow>[];
+  for (final u in units) {
+    final l = ledgers[u.id];
+    if (l == null) continue;
+    final st = l.statusForPeriod(period);
+    final others = l.charges.where((c) => c.target == PaymentTarget.dues && c.remaining > 0 && c != st).toList();
+    final interest = l.interestByTarget[PaymentTarget.dues] ?? 0;
+    if (st == null && others.isEmpty && interest == 0) continue;
+    out.add(DuesCardRow(
+      unitNo: u.no,
+      name: nameOf(u.id),
+      amount: st?.charge.amount ?? 0,
+      paid: st?.paid ?? 0,
+      otherMonths: [for (final c in others) c.charge.period == null ? c.charge.title : _monthName(c.charge.period!, period)],
+      otherMonthsDue: others.fold(0, (s, c) => s + c.remaining),
+      interest: interest,
+      overdueDays: _maxOverdue(l, PaymentTarget.dues),
+    ));
+  }
+  return out;
 }
 
 /// Aidat dışı borcu olan daireler (daire sırasıyla)
@@ -62,10 +129,32 @@ List<OtherDebtRow> otherDebtRows({
             name: nameOf(u.id),
             titles: {for (final c in l.openCharges) if (c.target == PaymentTarget.other) c.charge.title}.toList(),
             amount: l.dueFor(PaymentTarget.other),
+            interest: l.interestByTarget[PaymentTarget.other] ?? 0,
+            overdueDays: _maxOverdue(l, PaymentTarget.other),
           ),
     ];
 
-/// Aylık aidat durum raporu (grup paylaşımı), açık demirbaş / ek ödeme borçlarıyla
+/// Borç satırının ayrıntıları: "Aralık 500 ₺", "Ekim, Kasım 1.000 ₺"; faiz ayrı döner
+({List<String> parts, String? interest}) duesDetail(DuesCardRow r, String period, String Function(int) money) {
+  final month = periodLabel(period).split(' ').first;
+  return (
+    parts: [
+      if (r.hasCharge)
+        r.isPaid
+            ? '$month ödendi'
+            : '$month ${money(r.remaining)}${r.paid > 0 ? ' (${money(r.paid)} ödendi)' : ''}',
+      if (r.otherMonthsDue > 0) '${r.otherMonths.join(', ')} ${money(r.otherMonthsDue)}',
+    ],
+    interest: r.interest > 0 ? 'Gecikme faizi ${money(r.interest)}${r.overdueDays > 0 ? ' · ${r.overdueDays} gün' : ''}' : null,
+  );
+}
+
+String? otherInterestDetail(OtherDebtRow o, String Function(int) money) =>
+    o.interest > 0 ? 'Gecikme faizi ${money(o.interest)}${o.overdueDays > 0 ? ' · ${o.overdueDays} gün' : ''}' : null;
+
+String _name(int no, String name) => 'Daire $no${name.isEmpty ? '' : ' ($name)'}';
+
+/// Aylık aidat durum raporu (grup paylaşımı): seçili ay, geçmiş aylar, gecikme faizi ve demirbaş borçları
 String monthlyDuesReportText({
   required AppSettings s,
   required String period,
@@ -73,29 +162,57 @@ String monthlyDuesReportText({
   required Map<String, UnitLedger> ledgers,
   required String Function(String unitId) nameOf,
 }) {
+  final rows = duesReportRows(period: period, units: units, ledgers: ledgers, nameOf: nameOf);
   final others = otherDebtRows(units: units, ledgers: ledgers, nameOf: nameOf);
-  final otherBlock = others.isEmpty
-      ? ''
-      : '🧰 *DEMİRBAŞ / EK ÖDEME BORÇLARI (${others.length}):*\n'
-          '${others.map((o) => '- Daire ${o.unitNo}${o.name.isEmpty ? '' : ' (${o.name})'}: ${o.titles.join(', ')} [Bakiye: ${formatTLText(o.amount)}]').join('\n')}\n\n';
-  final paid = <String>[];
-  final unpaid = <String>[];
-  for (final u in units) {
-    final st = ledgers[u.id]?.statusForPeriod(period);
-    if (st == null) continue;
-    final name = nameOf(u.id);
-    if (st.isPaid) {
-      paid.add('- Daire ${u.no}${name.isEmpty ? '' : ' ($name)'}');
-    } else {
-      unpaid.add('- Daire ${u.no}${name.isEmpty ? '' : ' ($name)'} [Bakiye: ${formatTLText(st.remaining)}]');
-    }
+  final clean = rows.where((r) => r.hasCharge && !r.hasDebt).toList();
+  final debtors = rows.where((r) => r.hasDebt).toList();
+  final b = StringBuffer()
+    ..writeln('📢 *${periodLabel(period)} Aidat Durum Raporu*')
+    ..writeln()
+    ..writeln('✅ *BORCU OLMAYANLAR (${clean.length}):*');
+  for (final r in clean) {
+    b.writeln('- ${_name(r.unitNo, r.name)}');
   }
-  return '📢 *${periodLabel(period)} Aidat Durum Raporu*\n\n'
-      '✅ *ÖDEYENLER (${paid.length}):*\n${paid.join('\n')}\n\n'
-      '❌ *ÖDEMEYENLER (${unpaid.length}):*\n${unpaid.isEmpty ? '- Yok 🎉' : unpaid.join('\n')}\n\n'
-      '$otherBlock'
-      '${ibanBlock(s)}';
+  b
+    ..writeln()
+    ..writeln('❌ *AİDAT BORCU OLANLAR (${debtors.length}):*');
+  if (debtors.isEmpty) b.writeln('- Yok 🎉');
+  for (final r in debtors) {
+    final d = duesDetail(r, period, formatTLText);
+    b
+      ..writeln('- ${_name(r.unitNo, r.name)}: *${formatTLText(r.totalDue)}*')
+      ..writeln('   ${[...d.parts, ?d.interest].join(' · ')}');
+  }
+  if (debtors.isNotEmpty) b.writeln('Toplam: *${formatTLText(debtors.fold(0, (a, r) => a + r.totalDue))}*');
+  if (others.isNotEmpty) {
+    b
+      ..writeln()
+      ..writeln('🧰 *DEMİRBAŞ / EK ÖDEME BORÇLARI (${others.length}):*');
+    for (final o in others) {
+      b
+        ..writeln('- ${_name(o.unitNo, o.name)}: *${formatTLText(o.amount)}*')
+        ..writeln('   ${[...o.titles, ?otherInterestDetail(o, formatTLText)].join(' · ')}');
+    }
+    b.writeln('Toplam: *${formatTLText(others.fold(0, (a, o) => a + o.amount))}*');
+  }
+  if (s.interestEnabled && (debtors.any((r) => r.interest > 0) || others.any((o) => o.interest > 0))) {
+    b
+      ..writeln()
+      ..writeln('_Gecikme faizi: KMK md. 20 gereği aylık %${_rate(s)}_');
+  }
+  b
+    ..writeln()
+    ..write(ibanBlock(s));
+  return b.toString();
 }
+
+String _rate(AppSettings s) {
+  final r = s.monthlyInterestRate * 100;
+  return r % 1 == 0 ? r.toStringAsFixed(0) : r.toStringAsFixed(1).replaceAll('.', ',');
+}
+
+/// Kartta kullanılan faiz oranı açıklaması
+String interestNote(AppSettings s) => 'Gecikme faizi: KMK md. 20 gereği aylık %${_rate(s)}';
 
 class MessageTemplate {
   final String title;

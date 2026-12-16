@@ -36,9 +36,18 @@ void main() {
     'Hatice Şahin', 'İbrahim Yıldız', 'Elif Polat', 'Ahmet Kurt', 'Merve Aksoy', 'Hasan Erdoğan', 'Selin Güneş', 'Kemal Tekin'];
   testWidgets('paylaşım kartları hatasız çizilir ve PNG olur', (t) async {
     t.view.physicalSize = const Size(1200, 3000);
-    final rows = [for (var i = 0; i < 16; i++) DuesCardRow(unitNo: i + 1, name: names[i], amount: 50000, paid: const {3: 0, 7: 0, 11: 20000, 14: 0}[i + 1] ?? 50000)];
+    final rows = [
+      for (var i = 0; i < 16; i++)
+        switch (i + 1) {
+          3 => DuesCardRow(unitNo: 3, name: names[2], amount: 50000, otherMonths: const ['Ekim', 'Kasım'], otherMonthsDue: 100000, interest: 5083, overdueDays: 46),
+          7 => DuesCardRow(unitNo: 7, name: names[6], amount: 50000),
+          8 => DuesCardRow(unitNo: 8, name: names[7], amount: 50000, paid: 50000, interest: 2500),
+          11 => DuesCardRow(unitNo: 11, name: names[10], amount: 50000, paid: 20000),
+          _ => DuesCardRow(unitNo: i + 1, name: names[i], amount: 50000, paid: 50000),
+        },
+    ];
     await render(t, DuesReportCard(settings: s, period: '2026-12', rows: rows, date: DateTime(2026, 12, 16), otherDebts: const [
-      OtherDebtRow(unitNo: 3, name: 'Fatma Kaya', titles: ['Çatı tamiri', 'Dış cephe boyası'], amount: 250000),
+      OtherDebtRow(unitNo: 3, name: 'Fatma Kaya', titles: ['Çatı tamiri', 'Dış cephe boyası'], amount: 257667, interest: 7667, overdueDays: 46),
       OtherDebtRow(unitNo: 9, name: 'Hatice Şahin', titles: ['Çatı tamiri'], amount: 120000),
     ]), 'dues');
     await render(t, AnnouncementCard(settings: s, title: 'Asansör Bakımı', body: '🛗 Bugün asansörümüzün periyodik aylık bakımı yapılacağı için kısa süreliğine kapalı olacaktır.', date: DateTime(2026, 12, 16)), 'ann');

@@ -173,17 +173,6 @@ class _BankPanel extends StatelessWidget {
 
 // ------------------------------------------------------------------ aidat raporu
 
-/// Raporda bir daire satırı
-class DuesCardRow {
-  const DuesCardRow({required this.unitNo, required this.name, required this.amount, required this.paid});
-  final int unitNo;
-  final String name;
-  final int amount; // aidat tutarı (kuruş)
-  final int paid; // ödenen (kuruş)
-  int get remaining => amount - paid;
-  bool get isPaid => remaining <= 0;
-}
-
 class DuesReportCard extends StatelessWidget {
   const DuesReportCard(
       {super.key, required this.settings, required this.period, required this.rows, required this.date, this.otherDebts = const []});
@@ -195,10 +184,14 @@ class DuesReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paid = rows.where((r) => r.isPaid).toList();
-    final unpaid = rows.where((r) => !r.isPaid).toList();
-    final total = rows.fold<int>(0, (a, r) => a + r.amount);
-    final collected = rows.fold<int>(0, (a, r) => a + r.paid.clamp(0, r.amount));
+    final charged = rows.where((r) => r.hasCharge).toList();
+    final paidThisMonth = charged.where((r) => r.isPaid).length;
+    final waiting = charged.length - paidThisMonth;
+    final clean = charged.where((r) => !r.hasDebt).toList();
+    final debtors = rows.where((r) => r.hasDebt).toList();
+    final total = charged.fold<int>(0, (a, r) => a + r.amount);
+    final collected = charged.fold<int>(0, (a, r) => a + r.paid.clamp(0, r.amount));
+    final anyInterest = debtors.any((r) => r.interest > 0) || otherDebts.any((o) => o.interest > 0);
     final ratio = total == 0 ? 0.0 : collected / total;
 
     return _CardShell(
@@ -210,8 +203,8 @@ class DuesReportCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              _Stat('${paid.length}', 'Ödedi', AppColors.green),
-              _Stat('${unpaid.length}', 'Bekleniyor', unpaid.isEmpty ? AppColors.green : AppColors.red),
+              _Stat('$paidThisMonth', 'Bu ay ödedi', AppColors.green),
+              _Stat('$waiting', 'Bekleniyor', waiting == 0 ? AppColors.green : AppColors.red),
               _Stat('%${(ratio * 100).round()}', 'Toplandı', AppColors.navy),
             ]),
             const SizedBox(height: 12),
@@ -232,12 +225,14 @@ class DuesReportCard extends StatelessWidget {
             ]),
           ]),
         ),
-        // bekleyenler
-        if (unpaid.isNotEmpty)
+        // aidat borcu olanlar (bu ay + geçmiş aylar + gecikme faizi)
+        if (debtors.isNotEmpty)
           _Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const _SectionTitle(Icons.schedule, 'Ödeme bekleyenler', AppColors.red),
-              for (final r in unpaid) _UnpaidRow(r),
+              const _SectionTitle(Icons.schedule, 'Aidat borcu olanlar', AppColors.red),
+              for (final r in debtors) _DebtorRow(r, period),
+              _TotalLine(debtors.fold<int>(0, (a, r) => a + r.totalDue), AppColors.red,
+                  interest: debtors.fold<int>(0, (a, r) => a + r.interest)),
             ]),
           )
         else
@@ -246,15 +241,15 @@ class DuesReportCard extends StatelessWidget {
             child: Row(children: [
               Icon(Icons.celebration, color: AppColors.green, size: 20),
               SizedBox(width: 10),
-              Expanded(child: Text('Tüm daireler ödedi, teşekkürler!', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.green))),
+              Expanded(child: Text('Aidat borcu olan daire yok, teşekkürler!', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.green))),
             ]),
           ),
-        // ödeyenler
-        if (paid.isNotEmpty)
+        // borcu olmayanlar
+        if (clean.isNotEmpty)
           _Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const _SectionTitle(Icons.check_circle, 'Ödeyenler', AppColors.green),
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final r in paid) _PaidChip(r)]),
+              const _SectionTitle(Icons.check_circle, 'Borcu olmayanlar', AppColors.green),
+              Wrap(spacing: 6, runSpacing: 6, children: [for (final r in clean) _PaidChip(r)]),
             ]),
           ),
         // demirbaş / ek ödeme borçları
@@ -263,18 +258,20 @@ class DuesReportCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const _SectionTitle(Icons.handyman, 'Demirbaş / ek ödeme borçları', AppColors.orange),
               for (final o in otherDebts) _OtherDebtRow(o),
-              const SizedBox(height: 6),
-              Container(height: 1, color: AppColors.border),
-              const SizedBox(height: 6),
-              Row(children: [
-                const Text('Toplam', style: TextStyle(color: AppColors.muted)),
-                const Spacer(),
-                Text(formatTL(otherDebts.fold<int>(0, (a, o) => a + o.amount)),
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.orange)),
-              ]),
+              _TotalLine(otherDebts.fold<int>(0, (a, o) => a + o.amount), AppColors.orange,
+                  interest: otherDebts.fold<int>(0, (a, o) => a + o.interest)),
             ]),
           ),
-        if (unpaid.isNotEmpty || otherDebts.isNotEmpty)
+        if (anyInterest)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Row(children: [
+              const Icon(Icons.info_outline, size: 13, color: AppColors.muted),
+              const SizedBox(width: 5),
+              Expanded(child: Text(interestNote(settings), style: const TextStyle(fontSize: 10, color: AppColors.muted))),
+            ]),
+          ),
+        if (debtors.isNotEmpty || otherDebts.isNotEmpty)
           _BankPanel(settings, otherDebts.isEmpty ? 'Açıklamaya daire numaranızı yazınız' : 'Açıklamaya daire no ve "aidat" ya da "demirbaş" yazınız'),
       ],
     );
@@ -308,26 +305,50 @@ class _UnitBadge extends StatelessWidget {
       );
 }
 
-class _UnpaidRow extends StatelessWidget {
-  const _UnpaidRow(this.r);
+class _DebtorRow extends StatelessWidget {
+  const _DebtorRow(this.r, this.period);
   final DuesCardRow r;
+  final String period;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          _UnitBadge(r.unitNo, AppColors.red, AppColors.redSoft),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(r.name.isEmpty ? 'Daire ${r.unitNo}' : r.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (r.paid > 0)
-                Text('${formatTL(r.paid)} ödendi', style: const TextStyle(fontSize: 10, color: AppColors.orange)),
-            ]),
-          ),
-          Text(formatTL(r.remaining), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.red)),
+  Widget build(BuildContext context) {
+    final d = duesDetail(r, period, formatTL);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _UnitBadge(r.unitNo, AppColors.red, AppColors.redSoft),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(r.name.isEmpty ? 'Daire ${r.unitNo}' : r.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (d.parts.isNotEmpty) Text(d.parts.join(' · '), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            if (d.interest != null)
+              Text(d.interest!, style: const TextStyle(fontSize: 10, color: AppColors.red, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text(formatTL(r.totalDue), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.red)),
+      ]),
+    );
+  }
+}
+
+/// Bölüm sonu toplamı (faiz varsa "faiz dahil")
+class _TotalLine extends StatelessWidget {
+  const _TotalLine(this.total, this.color, {this.interest = 0});
+  final int total, interest;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        const SizedBox(height: 6),
+        Container(height: 1, color: AppColors.border),
+        const SizedBox(height: 6),
+        Row(children: [
+          Text(interest > 0 ? 'Toplam (${formatTL(interest)} faiz dahil)' : 'Toplam', style: const TextStyle(color: AppColors.muted)),
+          const Spacer(),
+          Text(formatTL(total), style: TextStyle(fontWeight: FontWeight.w700, color: color)),
         ]),
-      );
+      ]);
 }
 
 class _OtherDebtRow extends StatelessWidget {
@@ -336,7 +357,7 @@ class _OtherDebtRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _UnitBadge(o.unitNo, AppColors.orange, AppColors.orangeSoft),
           const SizedBox(width: 9),
           Expanded(
@@ -346,6 +367,8 @@ class _OtherDebtRow extends StatelessWidget {
               if (o.titles.isNotEmpty)
                 Text(o.titles.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+              if (otherInterestDetail(o, formatTL) case final i?)
+                Text(i, style: const TextStyle(fontSize: 10, color: AppColors.red, fontWeight: FontWeight.w600)),
             ]),
           ),
           const SizedBox(width: 8),

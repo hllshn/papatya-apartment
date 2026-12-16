@@ -183,11 +183,8 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       ledgers: ledgers,
       nameOf: (id) => residentNames(residents, id),
     );
-    final rows = <DuesCardRow>[
-      for (final u in units)
-        if (ledgers[u.id]?.statusForPeriod(period) case final st?)
-          DuesCardRow(unitNo: u.no, name: residentNames(residents, u.id), amount: st.charge.amount, paid: st.paid),
-    ];
+    String nameOf(String id) => residentNames(residents, id);
+    final rows = duesReportRows(period: period, units: units, ledgers: ledgers, nameOf: nameOf);
     showAppSheet(
       context,
       CardShareSheet(
@@ -197,7 +194,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
           period: period,
           rows: rows,
           date: DateTime.now(),
-          otherDebts: otherDebtRows(units: units, ledgers: ledgers, nameOf: (id) => residentNames(residents, id)),
+          otherDebts: otherDebtRows(units: units, ledgers: ledgers, nameOf: nameOf),
         ),
         text: text,
         fileName: 'papatya-aidat-$period.png',
