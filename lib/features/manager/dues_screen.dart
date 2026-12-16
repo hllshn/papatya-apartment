@@ -192,7 +192,13 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       context,
       CardShareSheet(
         title: 'Aidat Raporu',
-        card: DuesReportCard(settings: s, period: period, rows: rows, date: DateTime.now()),
+        card: DuesReportCard(
+          settings: s,
+          period: period,
+          rows: rows,
+          date: DateTime.now(),
+          otherDebts: otherDebtRows(units: units, ledgers: ledgers, nameOf: (id) => residentNames(residents, id)),
+        ),
         text: text,
         fileName: 'papatya-aidat-$period.png',
         caption: '📢 *${periodLabel(period)} aidat durumu*\n\n${ibanBlock(s)}\nAçıklama: Daire no',

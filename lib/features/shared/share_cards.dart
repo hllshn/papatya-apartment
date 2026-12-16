@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/contact.dart';
 import '../../core/dates.dart';
+import '../../core/messages.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -184,10 +185,12 @@ class DuesCardRow {
 }
 
 class DuesReportCard extends StatelessWidget {
-  const DuesReportCard({super.key, required this.settings, required this.period, required this.rows, required this.date});
+  const DuesReportCard(
+      {super.key, required this.settings, required this.period, required this.rows, required this.date, this.otherDebts = const []});
   final AppSettings settings;
   final String period;
   final List<DuesCardRow> rows;
+  final List<OtherDebtRow> otherDebts; // açık demirbaş / ek ödeme borçları
   final DateTime date;
 
   @override
@@ -254,7 +257,25 @@ class DuesReportCard extends StatelessWidget {
               Wrap(spacing: 6, runSpacing: 6, children: [for (final r in paid) _PaidChip(r)]),
             ]),
           ),
-        if (unpaid.isNotEmpty) _BankPanel(settings, 'Açıklamaya daire numaranızı yazınız'),
+        // demirbaş / ek ödeme borçları
+        if (otherDebts.isNotEmpty)
+          _Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const _SectionTitle(Icons.handyman, 'Demirbaş / ek ödeme borçları', AppColors.orange),
+              for (final o in otherDebts) _OtherDebtRow(o),
+              const SizedBox(height: 6),
+              Container(height: 1, color: AppColors.border),
+              const SizedBox(height: 6),
+              Row(children: [
+                const Text('Toplam', style: TextStyle(color: AppColors.muted)),
+                const Spacer(),
+                Text(formatTL(otherDebts.fold<int>(0, (a, o) => a + o.amount)),
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.orange)),
+              ]),
+            ]),
+          ),
+        if (unpaid.isNotEmpty || otherDebts.isNotEmpty)
+          _BankPanel(settings, otherDebts.isEmpty ? 'Açıklamaya daire numaranızı yazınız' : 'Açıklamaya daire no ve "aidat" ya da "demirbaş" yazınız'),
       ],
     );
   }
@@ -305,6 +326,30 @@ class _UnpaidRow extends StatelessWidget {
             ]),
           ),
           Text(formatTL(r.remaining), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.red)),
+        ]),
+      );
+}
+
+class _OtherDebtRow extends StatelessWidget {
+  const _OtherDebtRow(this.o);
+  final OtherDebtRow o;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [
+          _UnitBadge(o.unitNo, AppColors.orange, AppColors.orangeSoft),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(o.name.isEmpty ? 'Daire ${o.unitNo}' : o.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (o.titles.isNotEmpty)
+                Text(o.titles.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text(formatTL(o.amount), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.orange)),
         ]),
       );
 }

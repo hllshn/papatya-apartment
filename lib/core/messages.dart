@@ -39,7 +39,33 @@ String debtReminderText({
   return b.toString();
 }
 
-/// Aylık aidat durum raporu (grup paylaşımı)
+/// Bir dairenin açık demirbaş / ek ödeme borcu (aidat dışı kalemler)
+class OtherDebtRow {
+  const OtherDebtRow({required this.unitNo, required this.name, required this.titles, required this.amount});
+  final int unitNo;
+  final String name;
+  final List<String> titles; // açık kalemlerin adları
+  final int amount; // kalan + gecikme tazminatı (kuruş)
+}
+
+/// Aidat dışı borcu olan daireler (daire sırasıyla)
+List<OtherDebtRow> otherDebtRows({
+  required List<Unit> units,
+  required Map<String, UnitLedger> ledgers,
+  required String Function(String unitId) nameOf,
+}) =>
+    [
+      for (final u in units)
+        if (ledgers[u.id] case final l? when l.dueFor(PaymentTarget.other) > 0)
+          OtherDebtRow(
+            unitNo: u.no,
+            name: nameOf(u.id),
+            titles: {for (final c in l.openCharges) if (c.target == PaymentTarget.other) c.charge.title}.toList(),
+            amount: l.dueFor(PaymentTarget.other),
+          ),
+    ];
+
+/// Aylık aidat durum raporu (grup paylaşımı), açık demirbaş / ek ödeme borçlarıyla
 String monthlyDuesReportText({
   required AppSettings s,
   required String period,
@@ -47,6 +73,11 @@ String monthlyDuesReportText({
   required Map<String, UnitLedger> ledgers,
   required String Function(String unitId) nameOf,
 }) {
+  final others = otherDebtRows(units: units, ledgers: ledgers, nameOf: nameOf);
+  final otherBlock = others.isEmpty
+      ? ''
+      : '🧰 *DEMİRBAŞ / EK ÖDEME BORÇLARI (${others.length}):*\n'
+          '${others.map((o) => '- Daire ${o.unitNo}${o.name.isEmpty ? '' : ' (${o.name})'}: ${o.titles.join(', ')} [Bakiye: ${formatTLText(o.amount)}]').join('\n')}\n\n';
   final paid = <String>[];
   final unpaid = <String>[];
   for (final u in units) {
@@ -62,6 +93,7 @@ String monthlyDuesReportText({
   return '📢 *${periodLabel(period)} Aidat Durum Raporu*\n\n'
       '✅ *ÖDEYENLER (${paid.length}):*\n${paid.join('\n')}\n\n'
       '❌ *ÖDEMEYENLER (${unpaid.length}):*\n${unpaid.isEmpty ? '- Yok 🎉' : unpaid.join('\n')}\n\n'
+      '$otherBlock'
       '${ibanBlock(s)}';
 }
 
