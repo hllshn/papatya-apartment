@@ -329,7 +329,7 @@ class ResidentForm extends ConsumerStatefulWidget {
 class _ResidentFormState extends ConsumerState<ResidentForm> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
-  late final _phone = TextEditingController(text: phoneToField(widget.existing?.phone ?? ''));
+  late final _phone = PhoneController(widget.existing?.phone ?? '');
   late final _note = TextEditingController(text: widget.existing?.note ?? '');
   late String? _unitId = widget.existing?.unitId ?? widget.unitId;
   late ResidentType _type = widget.existing?.type ?? ResidentType.owner;
@@ -481,7 +481,7 @@ class _ResidentFormState extends ConsumerState<ResidentForm> {
     final repo = ref.read(repositoryProvider);
     final e = widget.existing;
     final name = _name.text.trim();
-    final phone = phoneFromField(_phone.text);
+    final phone = _phone.phone;
     final active = e?.active ?? true;
     final ok = await guarded(context, () async {
       await repo.saveResident(Resident(

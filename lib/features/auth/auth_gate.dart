@@ -193,7 +193,7 @@ class PendingScreen extends ConsumerStatefulWidget {
 class _PendingScreenState extends ConsumerState<PendingScreen> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.user.name);
-  late final _phone = TextEditingController(text: phoneToField(widget.user.phone));
+  late final _phone = PhoneController(widget.user.phone);
   late int? _unitNo = widget.user.requestedUnitNo;
   late ResidentType _type = widget.user.requestedType;
   bool _sent = false;
@@ -279,7 +279,7 @@ class _PendingScreenState extends ConsumerState<PendingScreen> {
                       context,
                       () => ref.read(repositoryProvider).updateOwnProfile(u.copyWith(
                             name: _name.text.trim(),
-                            phone: phoneFromField(_phone.text),
+                            phone: _phone.phone,
                             requestedUnitNo: _unitNo,
                             requestedType: _type,
                           )),

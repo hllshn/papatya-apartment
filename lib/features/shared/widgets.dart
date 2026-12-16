@@ -378,67 +378,95 @@ class IbanCard extends ConsumerWidget {
 
 // ------------------------------------------------------------------ form alanları
 
-/// Türkiye telefonu: "+90" sabit önek, kullanıcı 10 haneyi "553 492 22 20" biçiminde girer.
-/// Kayıtta "05534922220" biçimi kullanılır (bkz. [phoneFromField]).
-class PhoneField extends StatelessWidget {
+/// Telefon alanının denetleyicisi: seçili ülke + yerel haneler. [phone] kayıt biçimini verir.
+class PhoneController extends TextEditingController {
+  PhoneController(String stored) {
+    final (c, d) = splitPhone(stored);
+    country = c;
+    text = formatLocal(c, d);
+  }
+  late PhoneCountry country;
+
+  /// Kayıt biçimi: TR "05534922220", DE "+4915123456789", NL "+31612345678" (boşsa "")
+  String get phone => storePhone(country, text);
+
+  void setCountry(PhoneCountry c) {
+    country = c;
+    text = formatLocal(c, text);
+  }
+}
+
+/// Cep telefonu: ülke seçimi (🇹🇷 +90, 🇩🇪 +49, 🇳🇱 +31) + ülkeye göre biçimlenen numara.
+/// "+49…" gibi ülke kodlu yapıştırılan numarada ülke kendiliğinden seçilir.
+class PhoneField extends StatefulWidget {
   const PhoneField({super.key, required this.controller, this.label = 'Cep Telefonu', this.required = true, this.helperText});
-  final TextEditingController controller;
+  final PhoneController controller;
   final String label;
   final bool required;
   final String? helperText;
 
   @override
+  State<PhoneField> createState() => _PhoneFieldState();
+}
+
+class _PhoneFieldState extends State<PhoneField> {
+  PhoneController get c => widget.controller;
+
+  @override
   Widget build(BuildContext context) => TextFormField(
-        controller: controller,
+        controller: c,
         keyboardType: TextInputType.phone,
-        inputFormatters: [TrPhoneFormatter()],
+        inputFormatters: [_PhoneFormatter(c, () => setState(() {}))],
         decoration: InputDecoration(
-          labelText: label,
-          hintText: '5xx xxx xx xx',
-          helperText: helperText,
-          prefixIcon: const Icon(Icons.phone_outlined),
-          prefixText: '+90 ',
-          prefixStyle: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w600),
+          labelText: widget.label,
+          hintText: c.country.hint,
+          helperText: widget.helperText,
+          prefixIcon: DropdownButtonHideUnderline(
+            child: DropdownButton<PhoneCountry>(
+              value: c.country,
+              padding: const EdgeInsets.only(left: 12, right: 4),
+              borderRadius: BorderRadius.circular(12),
+              selectedItemBuilder: (_) => [
+                for (final k in phoneCountries)
+                  Center(child: Text('${k.flag} +${k.dial}', style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w600))),
+              ],
+              items: [
+                for (final k in phoneCountries) DropdownMenuItem(value: k, child: Text('${k.flag}  ${k.name}  +${k.dial}')),
+              ],
+              onChanged: (k) {
+                if (k != null) setState(() => c.setCountry(k));
+              },
+            ),
+          ),
         ),
         validator: (v) {
           final d = (v ?? '').replaceAll(RegExp(r'\D'), '');
-          if (d.isEmpty) return required ? 'Telefon numarası girin' : null;
-          if (d.length != 10) return '10 haneli numara girin (ör. 553 492 22 20)';
+          final k = c.country;
+          if (d.isEmpty) return widget.required ? 'Telefon numarası girin' : null;
+          if (d.length < k.minLen || d.length > k.maxLen) {
+            final n = k.minLen == k.maxLen ? '${k.minLen}' : '${k.minLen}-${k.maxLen}';
+            return '$n haneli numara girin (ör. ${k.hint})';
+          }
           return null;
         },
       );
 }
 
-/// Sadece rakam, en fazla 10 hane; başa yazılan/yapıştırılan 0 veya 90 atılır.
-class TrPhoneFormatter extends TextInputFormatter {
+/// Sadece rakam, ülkenin hane sınırı ve grupları; baştaki 0 atılır, ülke kodlu girişte ülke değişir.
+class _PhoneFormatter extends TextInputFormatter {
+  _PhoneFormatter(this.c, this.onCountry);
+  final PhoneController c;
+  final VoidCallback onCountry;
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final f = phoneToField(newValue.text);
+    final (k, d) = splitPhone(newValue.text, fallback: c.country);
+    if (k != c.country) {
+      c.country = k;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onCountry());
+    }
+    final f = formatLocal(k, d);
     return TextEditingValue(text: f, selection: TextSelection.collapsed(offset: f.length));
   }
-}
-
-/// Herhangi bir biçimdeki numarayı alan biçimine çevirir: "0553 492 2220" → "553 492 22 20"
-String phoneToField(String raw) {
-  var d = raw.replaceAll(RegExp(r'\D'), '');
-  if (d.startsWith('0090')) d = d.substring(4);
-  if (d.length > 10 && d.startsWith('90')) d = d.substring(2);
-  while (d.startsWith('0')) {
-    d = d.substring(1);
-  }
-  if (d.length > 10) d = d.substring(0, 10);
-  final b = StringBuffer();
-  for (var i = 0; i < d.length; i++) {
-    if (i == 3 || i == 6 || i == 8) b.write(' ');
-    b.write(d[i]);
-  }
-  return b.toString();
-}
-
-/// Alan değerini kayıt biçimine çevirir: "553 492 22 20" → "05534922220" (boşsa "")
-String phoneFromField(String field) {
-  final d = field.replaceAll(RegExp(r'\D'), '');
-  return d.isEmpty ? '' : '0$d';
 }
 
 class MoneyField extends StatelessWidget {

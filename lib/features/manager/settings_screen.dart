@@ -23,7 +23,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final _term = TextEditingController(text: '${s.paymentTermDays}');
   late final _rate = TextEditingController(text: (s.monthlyInterestRate * 100).toStringAsFixed(s.monthlyInterestRate * 100 % 1 == 0 ? 0 : 2));
   late final _mgrName = TextEditingController(text: s.managerName);
-  late final _mgrPhone = TextEditingController(text: phoneToField(s.managerPhone));
+  late final _mgrPhone = PhoneController(s.managerPhone);
   late bool _interest = s.interestEnabled;
   late bool _auto = s.autoDues;
   late bool _reminders = s.autoReminders;
@@ -156,7 +156,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           autoReminders: _reminders,
           managerDuesExempt: _mgrExempt,
           managerName: _mgrName.text.trim(),
-          managerPhone: phoneFromField(_mgrPhone.text),
+          managerPhone: _mgrPhone.phone,
         );
     final ok = await guarded(context, () => ref.read(repositoryProvider).saveSettings(updated), success: 'Ayarlar kaydedildi');
     if (ok && mounted) Navigator.pop(context);
