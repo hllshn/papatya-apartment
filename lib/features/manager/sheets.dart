@@ -9,6 +9,7 @@ import '../../core/pdf_reports.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../shared/share_cards.dart';
 import '../shared/widgets.dart';
 
 // ======================================================================== Duyuru
@@ -68,8 +69,16 @@ class _AnnouncementSheetState extends ConsumerState<AnnouncementSheet> {
             icon: const Icon(Icons.share),
             label: const Text('WhatsApp Grubunda Paylaş'),
             onPressed: () async {
-              if (!await _save()) return;
-              if (context.mounted) await shareToWhatsApp(context, _text);
+              if (!await _save() || !context.mounted) return;
+              final sheet = CardShareSheet(
+                title: 'Duyuru',
+                card: AnnouncementCard(
+                    settings: ref.read(settingsValueProvider), title: _title.text.trim(), body: _body.text.trim(), date: DateTime.now()),
+                text: _text,
+                fileName: 'papatya-duyuru.png',
+              );
+              final navCtx = (Navigator.of(context)..pop()).context;
+              if (navCtx.mounted) showAppSheet(navCtx, sheet);
             },
           ),
           if (_publish) ...[
@@ -335,7 +344,22 @@ class _MeetingSheetState extends ConsumerState<MeetingSheet> {
                   body: text.replaceAll('*', ''),
                   createdAt: DateTime.now(),
                 )));
-            if (context.mounted) await shareToWhatsApp(context, text);
+            if (!context.mounted) return;
+            final sheet = CardShareSheet(
+              title: 'Toplantı Daveti',
+              card: AnnouncementCard(
+                settings: s,
+                title: 'Kat Malikleri Toplantısı',
+                heading: 'Toplantı Daveti',
+                body: 'Tarih: ${fmtDateTime(_when)}\nYer: ${_place.text.trim()}\n\nGündem:\n${_agenda.text.trim()}\n\n'
+                    'Katılımınız önemlidir. Katılamayacak malikler vekâletname ile temsil edilebilir.',
+                date: DateTime.now(),
+              ),
+              text: text,
+              fileName: 'papatya-toplanti.png',
+            );
+            final navCtx = (Navigator.of(context)..pop()).context;
+            if (navCtx.mounted) showAppSheet(navCtx, sheet);
           },
         ),
       ],

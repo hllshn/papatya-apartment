@@ -9,6 +9,7 @@ import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../shared/share_cards.dart';
 import '../shared/widgets.dart';
 import 'manager_shell.dart';
 import 'unit_detail_screen.dart';
@@ -182,7 +183,21 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
       ledgers: ledgers,
       nameOf: (id) => residentNames(residents, id),
     );
-    showAppSheet(context, ReportPreviewSheet(text: text));
+    final rows = <DuesCardRow>[
+      for (final u in units)
+        if (ledgers[u.id]?.statusForPeriod(period) case final st?)
+          DuesCardRow(unitNo: u.no, name: residentNames(residents, u.id), amount: st.charge.amount, paid: st.paid),
+    ];
+    showAppSheet(
+      context,
+      CardShareSheet(
+        title: 'Aidat Raporu',
+        card: DuesReportCard(settings: s, period: period, rows: rows, date: DateTime.now()),
+        text: text,
+        fileName: 'papatya-aidat-$period.png',
+        caption: '📢 *${periodLabel(period)} aidat durumu*\n\n${ibanBlock(s)}\nAçıklama: Daire no',
+      ),
+    );
   }
 
   void _showBulkReminder(List<Unit> units, List<Resident> residents, Map<String, UnitLedger> ledgers, AppSettings s) {
@@ -376,35 +391,3 @@ class _Legend extends StatelessWidget {
       ]);
 }
 
-/// Paylaşılacak mesaj metni önizleme (referans: "Rapor Önizleme")
-class ReportPreviewSheet extends StatelessWidget {
-  const ReportPreviewSheet({super.key, required this.text, this.title = 'Rapor Önizleme'});
-  final String text;
-  final String title;
-  @override
-  Widget build(BuildContext context) => SheetScaffold(
-        title: title,
-        subtitle: 'Paylaşılacak mesaj metni',
-        icon: Icons.preview_outlined,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(16)),
-            child: SelectableText(text, style: const TextStyle(fontSize: 15, height: 1.45)),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp),
-            icon: const Icon(Icons.chat),
-            label: const Text("WhatsApp'ta Paylaş"),
-            onPressed: () => shareToWhatsApp(context, text),
-          ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.copy), label: const Text('Kopyala'), onPressed: () => copyText(context, text))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.share), label: const Text('Diğer'), onPressed: () => shareText(text))),
-          ]),
-        ],
-      );
-}
